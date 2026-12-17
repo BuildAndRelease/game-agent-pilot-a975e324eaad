@@ -63,7 +63,7 @@ export interface SaveMeta {
 export interface GameSaveData {
   state: {
     completed_runs: number;
-    total_stars: number;
+    total_score: number;
   };
   leaderboard: {
     eligible: boolean;

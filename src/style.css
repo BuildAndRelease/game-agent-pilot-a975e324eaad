@@ -764,3 +764,368 @@ body[data-screen="game"] .game-footer .secondary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------------------------------------------------------------- Tower defense */
+
+.brand-mark {
+  border-radius: 8px;
+  background: #102e25;
+  object-fit: contain;
+}
+
+.boot-icon,
+.entry-icon,
+.result-icon,
+.game-icon {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 20%;
+  background: #102e25;
+  object-fit: contain;
+  box-shadow: 0 8px 24px rgb(16 46 37 / 26%);
+}
+
+.boot-icon {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 18px;
+}
+
+.entry-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.entry-icon {
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+}
+
+.entry-hero h1 {
+  font-size: clamp(26px, 8vw, 38px);
+}
+
+.entry-pitch {
+  max-width: 48ch;
+  margin-top: 16px;
+}
+
+body[data-screen="game"] {
+  background: #07130f;
+}
+
+body[data-screen="game"] .game-panel {
+  background: #07130f;
+}
+
+body[data-screen="game"] .game-top {
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right)) 8px
+    max(10px, env(safe-area-inset-left));
+  background: linear-gradient(
+    to bottom,
+    rgb(4 15 12 / 94%),
+    rgb(4 15 12 / 72%) 72%,
+    rgb(4 15 12 / 0%)
+  );
+  color: #f7f1d7;
+  pointer-events: none;
+}
+
+body[data-screen="game"] .game-top > *,
+body[data-screen="game"] .game-top button {
+  pointer-events: auto;
+}
+
+body[data-screen="game"] .game-heading {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  background: none;
+}
+
+body[data-screen="game"] .game-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+body[data-screen="game"] .game-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+body[data-screen="game"] .game-heading h1 {
+  margin: 0;
+  font-size: clamp(16px, 4.4vw, 22px);
+  line-height: 1.15;
+}
+
+body[data-screen="game"] .game-heading .eyebrow {
+  margin-bottom: 2px;
+  font-size: 9px;
+}
+
+body[data-screen="game"] .game-heading .text-button {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid rgb(247 241 215 / 16%);
+  border-radius: 999px;
+  background: rgb(4 15 12 / 55%);
+  color: rgb(247 241 215 / 72%);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.hud-stat output {
+  color: #fff6d5;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-stat output.danger {
+  color: #ff8c7a;
+}
+
+.hud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.hud-button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgb(247 241 215 / 34%);
+  border-radius: 999px;
+  background: rgb(4 15 12 / 60%);
+  color: #f7f1d7;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.hud-button[aria-pressed="true"] {
+  border-color: #f0d477;
+  background: #e9c86f;
+  color: #17231c;
+}
+
+.hud-button.hud-next {
+  border-color: #f0d477;
+  background: #e9c86f;
+  color: #17231c;
+  animation: hud-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes hud-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(233 200 111 / 55%);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(233 200 111 / 0%);
+  }
+}
+
+body[data-screen="game"] .game-footer {
+  z-index: 11;
+}
+
+body[data-screen="game"] .game-canvas {
+  z-index: 1;
+}
+
+.result-panel {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: max(20px, env(safe-area-inset-top)) 20px
+    max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: rgb(4 15 12 / 80%);
+  color: #f7f1d7;
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+
+.result-panel > * {
+  width: min(100%, 420px);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.result-panel .result-icon {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+}
+
+.result-panel .eyebrow {
+  margin-bottom: 0;
+  color: #d8c27f;
+}
+
+.result-panel h2 {
+  margin: 0;
+  font-size: clamp(28px, 7vw, 38px);
+  letter-spacing: -0.02em;
+  color: #ffe9a8;
+}
+
+.result-panel h2.lost {
+  color: #ff9b8f;
+}
+
+.result-subtitle {
+  margin: 0;
+  color: #cfe0d6;
+  font-size: 13px;
+}
+
+.result-breakdown {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 14px;
+  margin: 6px auto 0;
+  padding: 14px 16px;
+  border: 1px solid rgb(247 241 215 / 16%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 7%);
+  text-align: left;
+}
+
+.result-breakdown dt {
+  color: #b6c9be;
+  font-size: 13px;
+}
+
+.result-breakdown dd {
+  margin: 0;
+  color: #fff6d5;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-score-line {
+  margin: 2px 0 0;
+  color: #ffd66b;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.result-note {
+  min-height: 22px;
+  margin: 2px 0 0;
+  color: #b6c9be;
+  font-size: 13px;
+}
+
+.result-note.error {
+  color: #ff9b8f;
+}
+
+.result-note.guest {
+  color: #ffd98a;
+}
+
+.result-note.success {
+  color: #9ff0b6;
+}
+
+.result-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.result-actions button {
+  flex: 1;
+  max-width: 180px;
+}
+
+.result-panel .secondary {
+  border-color: rgb(247 241 215 / 45%);
+  background: rgb(4 15 12 / 55%);
+  color: #f7f1d7;
+}
+
+.result-panel .primary {
+  border-color: #f0d477;
+  background: #e9c86f;
+  color: #17231c;
+}
+
+.result-panel button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .hud-stat-optional {
+    display: none;
+  }
+}
+
+@media (max-height: 460px) {
+  .result-panel {
+    justify-content: flex-start;
+  }
+
+  .result-panel .result-icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .result-panel h2 {
+    font-size: 24px;
+  }
+}

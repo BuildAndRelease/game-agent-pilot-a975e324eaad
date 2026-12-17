@@ -15,7 +15,7 @@
   "ranking": {
     "enabled": true,
     "label": "最高分",
-    "description": "按单局最高分从高到低排名，未完成游戏的对局不参与。",
+    "description": "按单局历史最高分从高到低排名，完成一局塔防并结算后参与排名；同分时通关用时更短者靠前。",
     "value_path": "leaderboard.value",
     "value_type": "integer",
     "order": "desc",
@@ -43,8 +43,8 @@
       "label": "活动最终最高分"
     },
     "daily_task_fixture": "contract/daily-task-cases.json",
-    "daily_progress_label": "每日收集星星",
-    "daily_progress_unit": "颗",
+    "daily_progress_label": "每日消灭敌人",
+    "daily_progress_unit": "个",
     "daily_tasks": [
       {
         "id": "daily-participate",
@@ -61,11 +61,11 @@
         "value": 1
       },
       {
-        "id": "daily-stars-10",
-        "label": "每日收集 10 颗星",
+        "id": "daily-kills-20",
+        "label": "每日消灭 20 个敌人",
         "field": "daily.primary_progress",
         "operator": "gte",
-        "value": 10
+        "value": 20
       },
       {
         "id": "daily-play-300",

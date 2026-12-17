@@ -5,7 +5,7 @@
       "data": {
         "state": {
           "completed_runs": 1,
-          "total_stars": 6
+          "total_score": 240
         },
         "leaderboard": {
           "eligible": true,
@@ -22,7 +22,7 @@
           "participated": true,
           "completed_runs": 1,
           "play_seconds": 8,
-          "primary_progress": 6
+          "primary_progress": 15
         },
         "last_run": {
           "completed": true,
@@ -37,7 +37,7 @@
       "data": {
         "state": {
           "completed_runs": 2,
-          "total_stars": 12
+          "total_score": 480
         },
         "leaderboard": {
           "eligible": true,
@@ -54,7 +54,7 @@
           "participated": true,
           "completed_runs": 2,
           "play_seconds": 300,
-          "primary_progress": 12
+          "primary_progress": 32
         },
         "last_run": {
           "completed": true,
@@ -69,7 +69,7 @@
       "data": {
         "state": {
           "completed_runs": 0,
-          "total_stars": 0
+          "total_score": 0
         },
         "leaderboard": {
           "eligible": true,
@@ -110,7 +110,7 @@
       "task_ids": [
         "daily-participate",
         "daily-complete-1",
-        "daily-stars-10",
+        "daily-kills-20",
         "daily-play-300"
       ]
     },

@@ -22,7 +22,7 @@
     "rank_style": "competition",
     "summary": {
       "label": "最高分",
-      "description": "按单局最高分从高到低排名，未完成游戏的对局不参与。"
+      "description": "按单局历史最高分从高到低排名，完成一局塔防并结算后参与排名；同分时通关用时更短者靠前。"
     }
   }
 }

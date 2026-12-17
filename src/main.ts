@@ -1,6 +1,18 @@
 import "./style.css";
-import type { StarsGame as StarsGameInstance } from "./game/scenes/stars";
-import { applyFinishedRun, createEmptyProgress } from "./game/domain/progress";
+import type { DefenseGame as DefenseGameInstance } from "./game/scenes/defense/DefenseGame";
+import type { HudSnapshot } from "./game/scenes/defense/DefenseScene";
+import type { RunResult } from "./game/defense/engine";
+import { Sfx } from "./game/defense/sfx";
+import {
+  FALLBACK_ICON_DATA_URL,
+  bindIconImage,
+  resolveGameIcon,
+} from "./game/defense/icon";
+import {
+  applyFinishedRun,
+  createEmptyProgress,
+  type FinishedRunInput,
+} from "./game/domain/progress";
 import { PlatformClient, PlatformError } from "./platform/client";
 import { LoginSDK } from "./platform/ms-web-sdk";
 import { GameAssets } from "./platform/game-assets";
@@ -52,16 +64,36 @@ const sendCodeButton = element<HTMLButtonElement>("#send-code");
 const loginSubmit = element<HTMLButtonElement>("#login-submit");
 const loginMessage = element<HTMLElement>("#login-message");
 const identityBadge = element<HTMLElement>("#identity-badge");
-const roundScore = element<HTMLOutputElement>("#round-score");
-const roundTime = element<HTMLOutputElement>("#round-time");
+const hudWave = element<HTMLOutputElement>("#hud-wave");
+const hudLives = element<HTMLOutputElement>("#hud-lives");
+const hudGold = element<HTMLOutputElement>("#hud-gold");
+const hudNextWave = element<HTMLButtonElement>("#hud-next-wave");
+const hudSpeed = element<HTMLButtonElement>("#hud-speed");
+const hudPause = element<HTMLButtonElement>("#hud-pause");
+const hudMute = element<HTMLButtonElement>("#hud-mute");
 const bestScore = element<HTMLOutputElement>("#best-score");
 const completedRuns = element<HTMLOutputElement>("#completed-runs");
 const gameContainer = element<HTMLElement>("#game");
+const gameTop = element<HTMLElement>("#game-top");
+const gameFooter = element<HTMLElement>("#game-footer");
 const gameStatus = element<HTMLElement>("#game-status");
 const saveStatus = element<HTMLElement>("#save-status");
 const startGameButton = element<HTMLButtonElement>("#start-game");
 const retrySaveButton = element<HTMLButtonElement>("#retry-save");
+const resultPanel = element<HTMLElement>("#result-panel");
+const resultTitle = element<HTMLElement>("#result-title");
+const resultSubtitle = element<HTMLElement>("#result-subtitle");
+const resultBreakdown = element<HTMLElement>("#result-breakdown");
+const resultScoreLine = element<HTMLElement>("#result-score-line");
+const resultNote = element<HTMLElement>("#result-note");
+const resultIcon = element<HTMLImageElement>("#result-icon");
+const resultRestart = element<HTMLButtonElement>("#result-restart");
 const leaveGameButton = element<HTMLButtonElement>("#leave-game");
+const brandIcon = element<HTMLImageElement>("#brand-icon");
+const bootIcon = element<HTMLImageElement>("#boot-icon");
+const entryIcon = element<HTMLImageElement>("#entry-icon");
+const gameIconTitle = element<HTMLImageElement>("#game-icon-title");
+const favicon = element<HTMLLinkElement>("#game-favicon");
 const openRewardsButton = element<HTMLButtonElement>("#open-rewards");
 const rewardBackButton = element<HTMLButtonElement>("#reward-back");
 const rewardMessage = element<HTMLElement>("#reward-message");
@@ -83,7 +115,11 @@ let client: PlatformClient;
 let context: GameContext;
 let loginSDK: LoginSDK | undefined;
 let saveAdapter: SaveAdapter | undefined;
-let activeGame: StarsGameInstance | undefined;
+let activeGame: DefenseGameInstance | undefined;
+let prepareToken = 0;
+let lastHud: HudSnapshot | null = null;
+let iconSrc = FALLBACK_ICON_DATA_URL;
+const sfx = new Sfx();
 let formalSession: GameSession | undefined;
 let joinedActivities: GameActivitySummary[] = [];
 let selectedActivityID = "";
@@ -92,6 +128,21 @@ let activeActivityTab: ActivityCenterTab = "ranking";
 let identityMode: IdentityMode = "guest";
 let currentData: GameSaveData = createEmptyProgress();
 let countdownTimer: number | undefined;
+
+interface DefenseTestHook {
+  finish(won: boolean): void;
+  geometry(): unknown;
+}
+
+declare global {
+  interface Window {
+    __defenseTest?: DefenseTestHook;
+  }
+}
+
+function e2eHookEnabled(): boolean {
+  return new URLSearchParams(window.location.search).get("e2e") === "1";
+}
 
 document.body.dataset.screen = "boot";
 
@@ -291,53 +342,177 @@ async function submitLogin(event: SubmitEvent) {
   }
 }
 
-async function persistFormalRun(durationMS: number) {
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}分${String(seconds).padStart(2, "0")}秒`;
+}
+
+function setResultNote(message: string, tone: "info" | "error" | "guest" | "success" = "info") {
+  resultNote.textContent = message;
+  resultNote.classList.toggle("error", tone === "error");
+  resultNote.classList.toggle("guest", tone === "guest");
+  resultNote.classList.toggle("success", tone === "success");
+}
+
+function updateResultBest(best: number) {
+  resultScoreLine.textContent = `历史最高分：${best}`;
+}
+
+function showResultPanel(result: RunResult) {
+  resultTitle.textContent = result.won ? "防守胜利！" : "防线失守";
+  resultTitle.classList.toggle("lost", !result.won);
+  resultSubtitle.textContent = result.won
+    ? `成功守住全部 12 波敌人 · 用时 ${formatDuration(result.durationMS)}`
+    : `撑过 ${result.wavesCleared} / 12 波 · 用时 ${formatDuration(result.durationMS)}`;
+  const rows: Array<[string, string]> = [
+    ["通关波次分", `${result.score.waveScore}（${result.wavesCleared} 波 × 100）`],
+    ["剩余生命分", `${result.score.lifeScore}（${result.lives} 生命 × 20）`],
+    ["剩余金币分", `${result.score.goldScore}（${result.gold} 金币 × 2）`],
+    ["本局总分", `${result.totalScore}`],
+    ["消灭敌人", `${result.kills} 个`],
+  ];
+  resultBreakdown.replaceChildren();
+  for (const [label, value] of rows) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    resultBreakdown.append(dt, dd);
+  }
+  updateResultBest(currentData.leaderboard.value);
+  bindIconImage(resultIcon, iconSrc);
+  resultNote.classList.remove("error", "guest", "success");
+  resultNote.textContent = "";
+  retrySaveButton.hidden = true;
+  retrySaveButton.disabled = false;
+  resultRestart.disabled = false;
+  resultPanel.hidden = false;
+}
+
+function renderHud(hud: HudSnapshot) {
+  lastHud = hud;
+  hudWave.value = `${hud.wave} / ${hud.totalWaves}`;
+  hudLives.value = String(hud.lives);
+  hudGold.value = String(hud.gold);
+  hudLives.classList.toggle("danger", hud.lives <= 5);
+  hudSpeed.textContent = `${hud.speed}x`;
+  hudSpeed.setAttribute("aria-pressed", String(hud.speed === 2));
+  hudSpeed.disabled = !hud.running || hud.finished;
+  hudPause.textContent = hud.paused ? "继续" : "暂停";
+  hudPause.setAttribute("aria-pressed", String(hud.paused));
+  hudPause.disabled = !hud.running || hud.finished;
+  if (hud.canStartWave) {
+    const targetWave = hud.wave === 0 ? 1 : hud.wave;
+    const countdown =
+      hud.countdownSeconds !== null && hud.countdownSeconds > 0
+        ? `（${hud.countdownSeconds} 秒后自动开始）`
+        : "";
+    hudNextWave.hidden = false;
+    hudNextWave.textContent = `${hud.countdownSeconds !== null ? "立即开始" : "开始"}第 ${targetWave} 波${countdown}`;
+  } else {
+    hudNextWave.hidden = true;
+  }
+}
+
+async function persistFormalRun(run: FinishedRunInput) {
   if (!saveAdapter || !formalSession) return;
   startGameButton.disabled = true;
   retrySaveButton.hidden = true;
-  setSaveStatus("正在保存游戏进度…");
+  retrySaveButton.disabled = true;
+  resultRestart.disabled = true;
+  setSaveStatus("正在保存游戏成绩…");
+  setResultNote("正在保存成绩…");
   try {
-    const saved = await saveAdapter.saveFinished(durationMS);
+    const saved = await saveAdapter.saveFinished(run);
     currentData = saved.data;
     renderData(currentData);
-    gameStatus.textContent = "收集完成！游戏进度已保存。";
+    updateResultBest(saved.data.leaderboard.value);
+    gameStatus.textContent = run.won
+      ? "防守胜利！游戏成绩已保存。"
+      : "本局已结算，游戏成绩已保存。";
     setSaveStatus(
       `已保存 · 最高分 ${saved.data.leaderboard.value} · 已完成 ${saved.data.state.completed_runs} 局`,
     );
+    setResultNote(
+      `成绩已保存 · 历史最高分 ${saved.data.leaderboard.value} · 已完成 ${saved.data.state.completed_runs} 局`,
+      "success",
+    );
+    retrySaveButton.hidden = true;
   } catch (error) {
     currentData = saveAdapter.getData();
     renderData(currentData);
-    gameStatus.textContent = "收集完成，但游戏进度尚未保存。";
+    updateResultBest(currentData.leaderboard.value);
+    gameStatus.textContent = "本局已结算，但游戏成绩尚未保存。";
     setSaveStatus(userFacingSaveError(error), true);
+    setResultNote(`${userFacingSaveError(error)} 可点击「重试保存」保留本局成绩。`, "error");
     retrySaveButton.hidden = !saveAdapter.hasPendingSave();
     if (error instanceof PlatformError && error.status === 401) {
       formalSession = undefined;
       leaveGameButton.textContent = "返回登录";
     }
   } finally {
-    startGameButton.disabled = saveAdapter.hasPendingSave();
+    retrySaveButton.disabled = false;
+    resultRestart.disabled = saveAdapter.hasPendingSave();
   }
 }
 
 async function retrySave() {
   if (!saveAdapter) return;
   retrySaveButton.disabled = true;
+  resultRestart.disabled = true;
   setSaveStatus("正在重试保存…");
+  setResultNote("正在重试保存…");
   try {
     const saved = await saveAdapter.retryPending();
     currentData = saved.data;
     renderData(currentData);
+    updateResultBest(saved.data.leaderboard.value);
     retrySaveButton.hidden = true;
     startGameButton.disabled = false;
-    gameStatus.textContent = "收集完成！游戏进度已保存。";
+    resultRestart.disabled = false;
+    gameStatus.textContent = "本局已结算，游戏成绩已保存。";
     setSaveStatus(
       `已保存 · 最高分 ${saved.data.leaderboard.value} · 已完成 ${saved.data.state.completed_runs} 局`,
     );
+    setResultNote(
+      `成绩已保存 · 历史最高分 ${saved.data.leaderboard.value} · 已完成 ${saved.data.state.completed_runs} 局`,
+      "success",
+    );
   } catch (error) {
     setSaveStatus(userFacingSaveError(error), true);
+    setResultNote(`${userFacingSaveError(error)} 可点击「重试保存」保留本局成绩。`, "error");
   } finally {
     retrySaveButton.disabled = false;
+    resultRestart.disabled = saveAdapter.hasPendingSave();
   }
+}
+
+function handleFinish(result: RunResult) {
+  gameFooter.hidden = false;
+  startGameButton.hidden = true;
+  hudNextWave.hidden = true;
+  hudPause.disabled = true;
+  hudSpeed.disabled = true;
+  showResultPanel(result);
+  const run: FinishedRunInput = {
+    score: result.totalScore,
+    durationMS: result.durationMS,
+    kills: result.kills,
+    won: result.won,
+  };
+  if (identityMode === "guest") {
+    currentData = applyFinishedRun(currentData, run);
+    renderData(currentData);
+    updateResultBest(currentData.leaderboard.value);
+    gameStatus.textContent = result.won ? "防守胜利！" : "防线失守，再试一次吧。";
+    setSaveStatus("游客成绩仅本次有效，不保存、不参与排行榜。");
+    setResultNote("游客模式：本局成绩仅本次有效，不保存、不参与排行榜。", "guest");
+    resultRestart.disabled = false;
+    return;
+  }
+  void persistFormalRun(run);
 }
 
 function previousShanghaiDate(): string {
@@ -367,8 +542,8 @@ function rewardRuleText(rule: RewardCenter["rules"][number]): string {
 
 function metricText(metrics: Record<string, unknown>): string {
   const labels: Array<[string, string]> = [
-    ["leaderboard.value", "成绩"],
-    ["leaderboard.secondary_value", "辅助值"],
+    ["leaderboard.value", "最高分"],
+    ["leaderboard.secondary_value", "通关用时（毫秒）"],
     ["leaderboard.achieved_at", "达成时间"],
   ];
   const parts = labels.flatMap(([path, label]) => {
@@ -645,48 +820,80 @@ async function submitRewardAddress(event: SubmitEvent) {
   }
 }
 
+function resetHudIdle() {
+  lastHud = null;
+  hudWave.value = "0 / 12";
+  hudLives.value = "20";
+  hudLives.classList.remove("danger");
+  hudGold.value = "220";
+  hudNextWave.hidden = true;
+  hudSpeed.textContent = "1x";
+  hudSpeed.disabled = true;
+  hudPause.textContent = "暂停";
+  hudPause.disabled = true;
+}
+
 async function prepareGame() {
   if (identityMode === "formal" && saveAdapter?.hasPendingSave()) return;
+  const token = (prepareToken += 1);
   activeGame?.destroy();
-  roundScore.value = "0 / 6";
-  roundTime.value = "30 秒";
+  activeGame = undefined;
+  resultPanel.hidden = true;
+  resetHudIdle();
   startGameButton.disabled = true;
-  startGameButton.textContent = "重新开始";
-  gameStatus.textContent = "点击开始收集。";
+  startGameButton.hidden = false;
+  startGameButton.textContent = "开始防守";
+  gameFooter.hidden = false;
+  gameStatus.textContent =
+    "点击「开始防守」进入战斗：先用金币在路边点位建塔，再开始波次。";
   retrySaveButton.hidden = true;
-  const { StarsGame } = await import("./game/scenes/stars");
-  activeGame = new StarsGame(gameContainer, {
+  resultRestart.disabled = false;
+  const { DefenseGame } = await import("./game/scenes/defense/DefenseGame");
+  if (token !== prepareToken) return;
+  activeGame = new DefenseGame(gameContainer, {
     onReady() {
+      if (token !== prepareToken) return;
       startGameButton.disabled = false;
+      activeGame?.refreshLayout();
     },
-    onProgress(count, seconds) {
-      roundScore.value = `${count} / 6`;
-      roundTime.value = `${seconds} 秒`;
+    onHud(hud) {
+      if (token !== prepareToken) return;
+      renderHud(hud);
     },
-    onFinish(won, durationMS) {
-      startGameButton.disabled = true;
-      if (!won) {
-        gameStatus.textContent = "时间到了，再试一次吧。";
-        startGameButton.disabled = false;
-        return;
-      }
-      if (identityMode === "guest") {
-        currentData = applyFinishedRun(currentData, durationMS);
-        renderData(currentData);
-        gameStatus.textContent = "收集完成！";
-        setSaveStatus("游客成绩仅本次有效，不保存、不参与排行榜。");
-        startGameButton.disabled = false;
-        return;
-      }
-      void persistFormalRun(durationMS);
+    onFinish(result) {
+      if (token !== prepareToken) return;
+      handleFinish(result);
+    },
+    getInsets() {
+      const top = Math.ceil(gameTop.getBoundingClientRect().bottom);
+      return { top, bottom: 0 };
+    },
+    playSfx(name) {
+      sfx.play(name);
     },
   });
+  if (e2eHookEnabled()) {
+    const game = activeGame;
+    window.__defenseTest = {
+      finish(won: boolean) {
+        game.debugFinish(won);
+      },
+      geometry() {
+        return game.debugGeometry();
+      },
+    };
+  }
 }
 
 function beginRound() {
   if (!activeGame) return;
+  sfx.unlock();
   startGameButton.disabled = true;
-  gameStatus.textContent = "点击亮起的星星。";
+  startGameButton.hidden = true;
+  gameFooter.hidden = true;
+  resultPanel.hidden = true;
+  gameStatus.textContent =
+    "点击发光的推荐点位建塔，准备好后点击顶部「开始第 1 波」。";
   activeGame.begin();
 }
 
@@ -718,9 +925,27 @@ async function leaveGame() {
   window.location.reload();
 }
 
+function applyGameIcon(src: string) {
+  iconSrc = src;
+  for (const image of [brandIcon, bootIcon, entryIcon, gameIconTitle, resultIcon]) {
+    bindIconImage(image, src);
+  }
+  entryIcon.hidden = false;
+  favicon.setAttribute("href", src);
+}
+
+async function initGameIcon() {
+  applyGameIcon(FALLBACK_ICON_DATA_URL);
+  const resolved = await resolveGameIcon();
+  applyGameIcon(resolved.src);
+}
+
 async function boot() {
   setScreen("boot");
-  await GameAssets.load();
+  applyGameIcon(FALLBACK_ICON_DATA_URL);
+  void GameAssets.load()
+    .then(() => initGameIcon())
+    .catch(() => applyGameIcon(FALLBACK_ICON_DATA_URL));
   if (isPreviewMode(window.location)) {
     activityMeta.textContent = "预览模式 · 游客进度仅保存在本机，不参与排行榜。";
     environmentBadge.textContent = "平台预览";
@@ -767,6 +992,31 @@ sendCodeButton.addEventListener("click", () => void sendCode());
 loginForm.addEventListener("submit", (event) => void submitLogin(event));
 startGameButton.addEventListener("click", beginRound);
 retrySaveButton.addEventListener("click", () => void retrySave());
+hudNextWave.addEventListener("click", () => {
+  sfx.unlock();
+  activeGame?.startWave();
+});
+hudSpeed.addEventListener("click", () => {
+  const next: 1 | 2 = lastHud?.speed === 2 ? 1 : 2;
+  activeGame?.setSpeed(next);
+});
+hudPause.addEventListener("click", () => activeGame?.togglePause());
+hudMute.addEventListener("click", () => {
+  sfx.setMuted(!sfx.isMuted());
+  hudMute.textContent = sfx.isMuted() ? "音效关" : "音效开";
+  hudMute.setAttribute("aria-pressed", String(sfx.isMuted()));
+  if (!sfx.isMuted()) {
+    sfx.unlock();
+    sfx.play("select");
+  }
+});
+resultRestart.addEventListener("click", () => {
+  if (resultRestart.disabled) return;
+  void (async () => {
+    await prepareGame();
+    if (activeGame) beginRound();
+  })();
+});
 leaveGameButton.addEventListener("click", () => void leaveGame());
 openRewardsButton.addEventListener("click", () => void openRewardCenter());
 activitySelector.addEventListener("change", () => {

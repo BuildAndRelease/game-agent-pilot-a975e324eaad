@@ -35,41 +35,136 @@ const waitText = (page, value) =>
     value,
   );
 
+function e2eURL() {
+  const url = new URL(gameURL);
+  url.searchParams.set("e2e", "1");
+  return url.toString();
+}
+
 async function waitEntry(page) {
   await page.waitForSelector("#entry-view:not([hidden])", { timeout: 30000 });
   await waitText(page, "游客游玩");
   await waitText(page, "登录参与");
 }
 
-async function completeRun(page) {
+const geometry = (page) =>
+  page.evaluate(() => window.__defenseTest?.geometry?.() ?? null);
+
+async function clickCanvas(page, point) {
+  const canvas = await page.waitForSelector("#game canvas", { visible: true });
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("game canvas has no bounding box");
+  await page.mouse.click(box.x + point.x, box.y + point.y);
+}
+
+async function startRun(page) {
   await page.waitForFunction(
     () => {
       const button = document.querySelector("#start-game");
-      return button instanceof HTMLButtonElement && !button.disabled;
+      return (
+        button instanceof HTMLButtonElement &&
+        !button.disabled &&
+        !button.hidden
+      );
     },
     { timeout: 30000 },
   );
   await page.click("#start-game");
-  const canvas = await page.waitForSelector("#game canvas", { visible: true });
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error("game canvas has no bounding box");
-  const points = [
-    [0.24, 0.31],
-    [0.74, 0.38],
-    [0.38, 0.68],
-    [0.77, 0.27],
-    [0.22, 0.55],
-    [0.61, 0.72],
-  ];
-  for (const [x, y] of points) {
-    await page.mouse.click(box.x + x * box.width, box.y + y * box.height);
-    await new Promise((resolve) => setTimeout(resolve, 110));
-  }
+  await page.waitForFunction(
+    () => (window.__defenseTest?.geometry?.()?.spots?.length ?? 0) > 0,
+    { timeout: 15000 },
+  );
+}
+
+async function buildOnSpot(page, spotIndex, towerType) {
+  const initial = await geometry(page);
+  const spot = initial.spots.find((item) => item.index === spotIndex);
+  if (!spot) throw new Error(`spot ${spotIndex} not found`);
+  await clickCanvas(page, spot);
+  await page.waitForFunction(
+    () => window.__defenseTest.geometry().panel !== null,
+    { timeout: 5000 },
+  );
+  const withPanel = await geometry(page);
+  const button = withPanel.buttons.find(
+    (item) => item.action?.kind === "build" && item.action.type === towerType,
+  );
+  if (!button) throw new Error(`build button ${towerType} not found`);
+  await clickCanvas(page, button);
   await page.waitForFunction(
     () =>
-      document.querySelector("#round-score")?.textContent?.trim() === "6 / 6",
-    { timeout: 30000 },
+      window.__defenseTest
+        .geometry()
+        .buttons.some((item) => item.action?.kind === "upgrade"),
+    { timeout: 5000 },
   );
+}
+
+async function panelAction(page, kind) {
+  const current = await geometry(page);
+  const button = current.buttons.find((item) => item.action?.kind === kind);
+  if (!button) throw new Error(`panel action ${kind} not found`);
+  await clickCanvas(page, button);
+}
+
+async function finishRun(page, won) {
+  await page.evaluate((result) => window.__defenseTest.finish(result), won);
+  await page.waitForSelector("#result-panel:not([hidden])", { timeout: 10000 });
+}
+
+/** Guest run: build, upgrade, sell, start a wave, toggle speed/pause, then finish. */
+async function guestRun(page) {
+  await startRun(page);
+  await buildOnSpot(page, 0, "archer");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-gold")?.textContent?.trim() === "160",
+    { timeout: 5000 },
+  );
+  check("building an archer costs 60 gold", true);
+  await panelAction(page, "upgrade");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-gold")?.textContent?.trim() === "90",
+    { timeout: 5000 },
+  );
+  check("upgrading to level 2 costs 70 gold", true);
+  await panelAction(page, "sell");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-gold")?.textContent?.trim() === "181",
+    { timeout: 5000 },
+  );
+  check("selling refunds 70% of invested gold", true);
+
+  await buildOnSpot(page, 5, "frost");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-gold")?.textContent?.trim() === "101",
+    { timeout: 5000 },
+  );
+
+  await page.waitForSelector("#hud-next-wave:not([hidden])", { timeout: 5000 });
+  await page.click("#hud-next-wave");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-wave")?.textContent?.trim() === "1 / 12",
+    { timeout: 5000 },
+  );
+  check("manual wave start begins wave 1", true);
+
+  await page.click("#hud-speed");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-speed")?.textContent?.trim() === "2x",
+    { timeout: 5000 },
+  );
+  await page.click("#hud-pause");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-pause")?.textContent?.trim() === "继续",
+    { timeout: 5000 },
+  );
+  await page.click("#hud-pause");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-pause")?.textContent?.trim() === "暂停",
+    { timeout: 5000 },
+  );
+  check("speed and pause controls toggle", true);
+  await finishRun(page, false);
 }
 
 const browser = await puppeteer.launch({
@@ -120,9 +215,17 @@ try {
     }
   });
 
-  await page.goto(gameURL, { waitUntil: "networkidle0", timeout: 60000 });
+  await page.goto(e2eURL(), { waitUntil: "networkidle0", timeout: 60000 });
   await waitEntry(page);
   check("first business screen is guest/login choice", true);
+  await page.waitForFunction(
+    () => {
+      const icon = document.querySelector("#entry-icon");
+      return icon instanceof HTMLImageElement && icon.complete && icon.naturalWidth > 0;
+    },
+    { timeout: 15000 },
+  );
+  check("entry shows the game icon (bitmap or vector fallback)", true);
 
   await page.click("#guest-button");
   await waitText(page, "游客进度不保存、不参与排行榜");
@@ -162,16 +265,25 @@ try {
     ),
     JSON.stringify(fullscreen),
   );
-  await completeRun(page);
-  const guestStatus = await page.$eval(
-    "#save-status",
-    (node) => node.innerText,
-  );
+
+  await guestRun(page);
+  const guestStatus = await page.$eval("#save-status", (node) => node.innerText);
+  const guestNote = await page.$eval("#result-note", (node) => node.innerText);
   check(
-    "guest can play without server save",
-    guestStatus.includes("不保存、不参与排行榜") && saveWrites === 0,
+    "guest settlement does not write a save and explains it",
+    guestStatus.includes("不保存、不参与排行榜") &&
+      guestNote.includes("不保存、不参与排行榜") &&
+      saveWrites === 0,
     `writes=${saveWrites}`,
   );
+  await page.waitForFunction(
+    () => {
+      const icon = document.querySelector("#result-icon");
+      return icon instanceof HTMLImageElement && icon.complete && icon.naturalWidth > 0;
+    },
+    { timeout: 10000 },
+  );
+  check("settlement panel shows the game icon", true);
 
   await page.reload({ waitUntil: "networkidle0" });
   await waitEntry(page);
@@ -242,7 +354,11 @@ try {
     10,
   );
   const writesBeforeRun = saveWrites;
-  await completeRun(page);
+  await startRun(page);
+  await buildOnSpot(page, 0, "archer");
+  await page.waitForSelector("#hud-next-wave:not([hidden])", { timeout: 5000 });
+  await page.click("#hud-next-wave");
+  await finishRun(page, true);
   await page.waitForFunction(
     () => document.querySelector("#save-status")?.innerText.includes("已保存"),
     { timeout: 30000 },
@@ -256,16 +372,37 @@ try {
     10,
   );
   check(
-    "formal run saves one revision",
+    "formal run saves one revision with the best score",
     saveWrites === writesBeforeRun + 1 &&
       afterRuns === beforeRuns + 1 &&
-      best >= 6,
+      best >= 1200,
     `writes=${saveWrites} before=${beforeRuns} after=${afterRuns} best=${best}`,
+  );
+  check(
+    "settlement panel reports the win",
+    (await page.$eval("#result-title", (node) => node.innerText)).includes(
+      "防守胜利",
+    ),
   );
 
   const runsBeforeNetworkFailure = afterRuns;
   failNextSave = true;
-  await completeRun(page);
+  await page.waitForFunction(
+    () => {
+      const button = document.querySelector("#result-restart");
+      return button instanceof HTMLButtonElement && !button.disabled;
+    },
+    { timeout: 10000 },
+  );
+  await page.click("#result-restart");
+  await page.waitForFunction(
+    () => {
+      const test = window.__defenseTest;
+      return Boolean(test) && test.geometry()?.spots?.length > 0;
+    },
+    { timeout: 15000 },
+  );
+  await finishRun(page, true);
   await waitText(page, "网络连接失败");
   await page.waitForSelector("#retry-save:not([hidden])", { timeout: 10000 });
   await page.click("#retry-save");
@@ -286,16 +423,14 @@ try {
   await page.screenshot({ path: screenshotPath, fullPage: true });
   check(
     "mobile game layout does not overflow",
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
 
   await page.reload({ waitUntil: "networkidle0" });
   await waitEntry(page);
   await page.click("#login-button");
   await page.waitForSelector("#game-view:not([hidden])", { timeout: 60000 });
-  await waitText(page, "已恢复本次活动存档");
+  await waitText(page, "已恢复基础存档");
   const restoredRuns = Number.parseInt(
     await page.$eval("#completed-runs", (node) => node.textContent || "0"),
     10,
@@ -328,19 +463,20 @@ try {
     timeout: 30000,
   });
   check(
-    "missing activity locator is rejected without fallback",
-    (await text(missingContextPage)).includes("无法定位有效活动"),
+    "missing game locator is rejected without fallback",
+    (await text(missingContextPage)).includes("无法定位游戏"),
   );
 
   const forgedPage = await browser.newPage();
   const forged = new URL(gameURL);
   forged.searchParams.set("activity_id", "0".repeat(32));
+  forged.searchParams.set("game_id", "forged-game");
   await forgedPage.goto(forged.toString(), { waitUntil: "networkidle0" });
   await forgedPage.waitForSelector("#error-view:not([hidden])", {
     timeout: 30000,
   });
   check(
-    "forged activity does not fall back to another activity",
+    "forged game locator does not fall back to another game",
     !(await text(forgedPage)).includes("游客游玩"),
   );
 

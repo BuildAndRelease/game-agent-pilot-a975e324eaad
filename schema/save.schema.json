@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:game-agent:template:stars:save:3",
-  "title": "星光收集活动存档请求",
+  "$id": "urn:game-agent:template:tower-defense:save:3",
+  "title": "塔防守卫活动存档请求",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -54,16 +54,17 @@
           "additionalProperties": false,
           "required": [
             "completed_runs",
-            "total_stars"
+            "total_score"
           ],
           "properties": {
             "completed_runs": {
               "type": "integer",
               "minimum": 0
             },
-            "total_stars": {
+            "total_score": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           }
         },

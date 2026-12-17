@@ -6,28 +6,38 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <meta name="theme-color" content="#ecf0e7" />
-    <title>星光收集 · 活动游戏</title>
+    <meta name="theme-color" content="#102e25" />
+    <link id="game-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20128%20128%27%3E%3Crect%20width%3D%27128%27%20height%3D%27128%27%20rx%3D%2728%27%20fill%3D%27%23102e25%27%2F%3E%3Cpath%20d%3D%27M64%2028%20L92%2084%20H36%20Z%27%20fill%3D%27%23ffd66b%27%2F%3E%3C%2Fsvg%3E" />
+    <title>塔防守卫 · 活动游戏</title>
   </head>
   <body>
     <main class="app-shell">
       <header class="topbar">
-        <div class="brand" aria-label="星光收集">
-          <span class="brand-mark" aria-hidden="true">✦</span>
-          <span>星光收集</span>
+        <div class="brand" aria-label="塔防守卫">
+          <img id="brand-icon" class="brand-mark" alt="" width="27" height="27" />
+          <span>塔防守卫</span>
         </div>
         <span id="environment-badge" class="environment-badge" hidden></span>
       </header>
 
       <section id="boot-view" class="panel boot-panel" aria-live="polite">
+        <img id="boot-icon" class="boot-icon" alt="塔防守卫游戏图标" width="88" height="88" />
         <span class="eyebrow">ACTIVITY GAME</span>
         <h1>正在进入活动…</h1>
-        <p>读取活动规则和安全配置。</p>
+        <p>正在加载游戏资源与活动规则。</p>
       </section>
 
       <section id="entry-view" class="panel" hidden>
-        <span class="eyebrow">活动小游戏</span>
-        <h1 id="activity-title">星光收集</h1>
+        <div class="entry-hero">
+          <img id="entry-icon" class="entry-icon" alt="塔防守卫游戏图标" width="76" height="76" hidden />
+          <div>
+            <span class="eyebrow">活动小游戏 · 固定路线塔防</span>
+            <h1 id="activity-title">塔防守卫</h1>
+          </div>
+        </div>
+        <p class="lede entry-pitch">
+          在路边点位建造箭塔、炮塔与冰塔，守住 12 波敌人（第 6、12 波有首领），撑到最后即可获胜！
+        </p>
         <p id="activity-meta" class="lede"></p>
         <div class="entry-choices">
           <button id="guest-button" class="choice-button" type="button">
@@ -92,44 +102,85 @@
       </section>
 
       <section id="game-view" class="panel game-panel" hidden>
-        <div class="game-heading">
-          <div>
-            <span id="identity-badge" class="eyebrow">游客</span>
-            <h1>星光收集</h1>
+        <div id="game-top" class="game-top">
+          <div class="game-heading">
+            <div class="game-title-group">
+              <img id="game-icon-title" class="game-icon" alt="" width="34" height="34" />
+              <div>
+                <span id="identity-badge" class="eyebrow">游客</span>
+                <h1>塔防守卫</h1>
+              </div>
+            </div>
+            <div class="heading-actions">
+              <button id="open-rewards" class="text-button" type="button" hidden>
+                活动中心
+              </button>
+              <button id="leave-game" class="text-button" type="button">
+                返回选择
+              </button>
+            </div>
           </div>
-          <div class="heading-actions">
-            <button id="open-rewards" class="text-button" type="button" hidden>
-              活动中心
-            </button>
-            <button id="leave-game" class="text-button" type="button">
-              返回选择
-            </button>
+          <div class="hud" aria-label="游戏状态">
+            <div class="hud-stat"><span>波次</span><output id="hud-wave">0 / 12</output></div>
+            <div class="hud-stat"><span>生命</span><output id="hud-lives">20</output></div>
+            <div class="hud-stat"><span>金币</span><output id="hud-gold">220</output></div>
+            <div class="hud-stat hud-stat-optional"><span>最高分</span><output id="best-score">0</output></div>
+            <div class="hud-stat hud-stat-optional"><span>已完成</span><output id="completed-runs">0 局</output></div>
+            <div class="hud-actions">
+              <button id="hud-next-wave" class="hud-button hud-next" type="button" hidden>
+                开始第 1 波
+              </button>
+              <button id="hud-speed" class="hud-button" type="button" aria-label="切换倍速" disabled>
+                1x
+              </button>
+              <button id="hud-pause" class="hud-button" type="button" aria-label="暂停或继续" disabled>
+                暂停
+              </button>
+              <button id="hud-mute" class="hud-button" type="button" aria-label="切换音效" aria-pressed="false">
+                音效开
+              </button>
+            </div>
           </div>
-        </div>
-        <div class="progress" aria-label="游戏进度">
-          <span>本轮收集 <output id="round-score">0 / 6</output></span>
-          <span>剩余 <output id="round-time">30 秒</output></span>
-          <span>最高分 <output id="best-score">0</output></span>
-          <span>已完成 <output id="completed-runs">0 局</output></span>
         </div>
         <div
           id="game"
           class="game-canvas"
-          aria-label="点击画面中亮起的星星"
+          aria-label="塔防战场：点击路边点位建塔，守住出口"
         ></div>
-        <div class="game-footer">
+        <div id="game-footer" class="game-footer">
           <div>
             <p id="game-status" class="game-status" role="status">
-              点击开始收集。
+              点击「开始防守」进入战斗。
             </p>
             <p id="save-status" class="save-status" role="status"></p>
           </div>
           <div class="game-actions">
+            <button id="start-game" class="primary" type="button">
+              开始防守
+            </button>
+          </div>
+        </div>
+        <div
+          id="result-panel"
+          class="result-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="result-title"
+          hidden
+        >
+          <img id="result-icon" class="result-icon" alt="塔防守卫游戏图标" width="72" height="72" />
+          <span class="eyebrow">本局结算</span>
+          <h2 id="result-title">防守胜利</h2>
+          <p id="result-subtitle" class="result-subtitle"></p>
+          <dl id="result-breakdown" class="result-breakdown"></dl>
+          <p id="result-score-line" class="result-score-line"></p>
+          <p id="result-note" class="result-note" role="status"></p>
+          <div class="result-actions">
             <button id="retry-save" class="secondary" type="button" hidden>
               重试保存
             </button>
-            <button id="start-game" class="primary" type="button">
-              开始收集
+            <button id="result-restart" class="primary" type="button">
+              再来一局
             </button>
           </div>
         </div>
