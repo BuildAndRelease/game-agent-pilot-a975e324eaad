@@ -69,8 +69,8 @@ export const TOWER_SPOTS: ReadonlyArray<TowerSpot> = [
   { index: 9, x: 820, y: 652, recommended: true },
 ];
 
-export type TowerType = "archer" | "cannon" | "frost";
-export const TOWER_TYPES: readonly TowerType[] = ["archer", "cannon", "frost"];
+export type TowerType = "archer" | "cannon" | "frost" | "poison";
+export const TOWER_TYPES: readonly TowerType[] = ["archer", "cannon", "frost", "poison"];
 
 export interface TowerLevelStats {
   /** Gold spent to reach this level (build cost for level 1, upgrade cost after). */
@@ -83,6 +83,9 @@ export interface TowerLevelStats {
   /** Slow strength 0..1 applied to hit enemies (0 = none). */
   slowFactor: number;
   slowDurationMs: number;
+  /** Poison damage per second applied on hit (0 = none). */
+  poisonDps: number;
+  poisonDurationMs: number;
 }
 
 export interface TowerConfig {
@@ -110,6 +113,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 0,
         slowFactor: 0,
         slowDurationMs: 0,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
       {
         cost: 70,
@@ -119,6 +124,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 0,
         slowFactor: 0,
         slowDurationMs: 0,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
       {
         cost: 110,
@@ -128,6 +135,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 0,
         slowFactor: 0,
         slowDurationMs: 0,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
     ],
   },
@@ -146,6 +155,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 80,
         slowFactor: 0,
         slowDurationMs: 0,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
       {
         cost: 115,
@@ -155,6 +166,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 95,
         slowFactor: 0,
         slowDurationMs: 0,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
       {
         cost: 170,
@@ -164,6 +177,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 115,
         slowFactor: 0,
         slowDurationMs: 0,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
     ],
   },
@@ -182,6 +197,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 60,
         slowFactor: 0.3,
         slowDurationMs: 2000,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
       {
         cost: 85,
@@ -191,6 +208,8 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 70,
         slowFactor: 0.4,
         slowDurationMs: 2200,
+        poisonDps: 0,
+        poisonDurationMs: 0,
       },
       {
         cost: 130,
@@ -200,10 +219,55 @@ export const TOWERS: Record<TowerType, TowerConfig> = {
         splashRadius: 82,
         slowFactor: 0.5,
         slowDurationMs: 2500,
+        poisonDps: 0,
+        poisonDurationMs: 0,
+      },
+    ],
+  },
+  poison: {
+    type: "poison",
+    name: "毒素塔",
+    tagline: "持续伤害 · 克重甲",
+    color: 0x7bc043,
+    accent: 0xd7ff8a,
+    levels: [
+      {
+        cost: 70,
+        damage: 7,
+        range: 135,
+        intervalMs: 1400,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDurationMs: 0,
+        poisonDps: 10,
+        poisonDurationMs: 3000,
+      },
+      {
+        cost: 85,
+        damage: 11,
+        range: 152,
+        intervalMs: 1350,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDurationMs: 0,
+        poisonDps: 18,
+        poisonDurationMs: 3500,
+      },
+      {
+        cost: 130,
+        damage: 18,
+        range: 172,
+        intervalMs: 1300,
+        splashRadius: 0,
+        slowFactor: 0,
+        slowDurationMs: 0,
+        poisonDps: 30,
+        poisonDurationMs: 4000,
       },
     ],
   },
 };
+
 
 export type EnemyType = "grunt" | "runner" | "brute" | "boss";
 

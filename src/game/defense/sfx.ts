@@ -15,6 +15,12 @@ const RECIPES: Record<string, Tone[]> = {
   kill: [{ freq: 520, to: 820, duration: 0.12, type: "sine", gain: 0.07 }],
   boom: [{ freq: 150, to: 70, duration: 0.24, type: "sawtooth", gain: 0.07 }],
   frost: [{ freq: 1250, to: 900, duration: 0.12, type: "sine", gain: 0.04 }],
+  // Short corrosive sputter for the poison tower; the tick is a tiny sizzle.
+  poison: [
+    { freq: 300, to: 130, duration: 0.14, type: "sawtooth", gain: 0.045 },
+    { freq: 620, to: 340, duration: 0.09, type: "triangle", gain: 0.035, delay: 0.03 },
+  ],
+  poisonTick: [{ freq: 210, to: 170, duration: 0.05, type: "triangle", gain: 0.018 }],
   select: [{ freq: 620, duration: 0.05, type: "sine", gain: 0.04 }],
   build: [
     { freq: 440, duration: 0.09, type: "triangle", gain: 0.08 },
@@ -64,6 +70,8 @@ const MIN_INTERVAL_MS: Record<string, number> = {
   kill: 45,
   frost: 90,
   boom: 90,
+  poison: 140,
+  poisonTick: 180,
 };
 
 export class Sfx {

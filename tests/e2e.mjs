@@ -140,6 +140,56 @@ async function guestRun(page) {
     { timeout: 5000 },
   );
 
+  // Four tower cards (archer / cannon / frost / poison) must all be tappable.
+  const beforePoison = await geometry(page);
+  const spot9 = beforePoison.spots.find((item) => item.index === 9);
+  if (!spot9) throw new Error("spot 9 not found");
+  await clickCanvas(page, spot9);
+  await page.waitForFunction(
+    () => window.__defenseTest.geometry().buttons.filter((b) => b.action?.kind === "build").length === 4,
+    { timeout: 5000 },
+  );
+  const fourCards = await geometry(page);
+  const buildTypes = fourCards.buttons
+    .filter((item) => item.action?.kind === "build")
+    .map((item) => item.action.type);
+  check(
+    "empty spot shows all four tower cards",
+    ["archer", "cannon", "frost", "poison"].every((type) => buildTypes.includes(type)),
+    buildTypes.join(","),
+  );
+  const poisonCard = fourCards.buttons.find(
+    (item) => item.action?.kind === "build" && item.action.type === "poison",
+  );
+  const cardRect = fourCards.panel;
+  check(
+    "poison card fits inside the build panel",
+    Boolean(poisonCard && cardRect) &&
+      poisonCard.x - 20 >= cardRect.x - 1 &&
+      poisonCard.x + 20 <= cardRect.x + cardRect.w + 1 &&
+      poisonCard.y - 16 >= cardRect.y - 1 &&
+      poisonCard.y + 16 <= cardRect.y + cardRect.h + 1,
+  );
+  await clickCanvas(page, poisonCard);
+  await page.waitForFunction(
+    () => document.querySelector("#hud-gold")?.textContent?.trim() === "31",
+    { timeout: 5000 },
+  );
+  check("building a poison tower costs 70 gold", true);
+  await page.waitForFunction(
+    () => window.__defenseTest
+      .geometry()
+      .buttons.some((item) => item.action?.kind === "upgrade" && item.disabled),
+    { timeout: 5000 },
+  );
+  check("poison upgrade button is disabled when gold is short", true);
+  await panelAction(page, "sell");
+  await page.waitForFunction(
+    () => document.querySelector("#hud-gold")?.textContent?.trim() === "80",
+    { timeout: 5000 },
+  );
+  check("selling a level-1 poison tower refunds 49 gold (70%)", true);
+
   await page.waitForSelector("#hud-next-wave:not([hidden])", { timeout: 5000 });
   await page.click("#hud-next-wave");
   await page.waitForFunction(

@@ -22,6 +22,9 @@ import {
 import { computeScore, type ScoreBreakdown } from "./score";
 
 const SUBSTEP_MS = 25;
+/** Poison damage is settled in fixed ticks, independent of frame rate. */
+export const POISON_TICK_MS = 500;
+const TIME_EPS = 1e-6;
 
 export type DefensePhase = "preparing" | "spawning" | "clearing" | "won" | "lost";
 
@@ -34,6 +37,12 @@ export interface EnemyState {
   speedMul: number;
   slowFactor: number;
   slowUntilMs: number;
+  /** Active poison damage per second (0 = not poisoned). */
+  poisonDps: number;
+  poisonUntilMs: number;
+  poisonNextTickMs: number;
+  /** Id of the tower that applied the current poison (0 = none). */
+  poisonTowerId: number;
   reward: number;
   leakDamage: number;
   radius: number;
@@ -100,6 +109,7 @@ export type DefenseEvent =
   | { type: "shot"; towerId: number; towerType: TowerType; level: number; fromX: number; fromY: number; targetX: number; targetY: number; splashRadius: number }
   | { type: "hit"; enemyId: number; x: number; y: number; damage: number; towerId: number }
   | { type: "slow"; enemyId: number; x: number; y: number; radius: number }
+  | { type: "poison"; enemyId: number; x: number; y: number; damage: number; towerId: number; killed: boolean }
   | { type: "kill"; enemyId: number; enemyType: EnemyType; x: number; y: number; reward: number; gold: number; isBoss: boolean }
   | { type: "leak"; enemyId: number; enemyType: EnemyType; damage: number; lives: number }
   | { type: "waveClear"; wave: number; bonus: number; gold: number }
@@ -287,6 +297,10 @@ function spawnDueEnemies(state: DefenseState, events: DefenseEvent[]) {
       speedMul: item.speedMul,
       slowFactor: 0,
       slowUntilMs: 0,
+      poisonDps: 0,
+      poisonUntilMs: 0,
+      poisonNextTickMs: 0,
+      poisonTowerId: 0,
       reward: config.reward,
       leakDamage: config.leakDamage,
       radius: config.radius,
@@ -308,24 +322,42 @@ function applyDamage(
   state: DefenseState,
   enemy: EnemyState,
   damage: number,
-  tower: TowerState,
+  tower: TowerState | null,
   events: DefenseEvent[],
+  source: "hit" | "poison" = "hit",
+  sourceTowerId = 0,
 ) {
   if (enemy.hp <= 0) return;
   const dealt = Math.min(enemy.hp, damage);
   enemy.hp -= damage;
-  tower.damageDealt += dealt;
+  if (tower) tower.damageDealt += dealt;
   const pos = pointAtDistance(enemy.dist);
-  events.push({
-    type: "hit",
-    enemyId: enemy.id,
-    x: pos.x,
-    y: pos.y,
-    damage: dealt,
-    towerId: tower.id,
-  });
-  if (enemy.hp <= 0) {
-    tower.kills += 1;
+  const killed = enemy.hp <= 0;
+  if (source === "poison") {
+    events.push({
+      type: "poison",
+      enemyId: enemy.id,
+      x: pos.x,
+      y: pos.y,
+      damage: dealt,
+      towerId: tower?.id ?? sourceTowerId,
+      killed,
+    });
+  } else {
+    events.push({
+      type: "hit",
+      enemyId: enemy.id,
+      x: pos.x,
+      y: pos.y,
+      damage: dealt,
+      towerId: tower?.id ?? 0,
+    });
+  }
+  if (killed) {
+    enemy.poisonDps = 0;
+    enemy.poisonUntilMs = 0;
+    enemy.poisonTowerId = 0;
+    if (tower) tower.kills += 1;
     state.kills += 1;
     state.gold += enemy.reward;
     events.push({
@@ -338,6 +370,63 @@ function applyDamage(
       gold: state.gold,
       isBoss: enemy.isBoss,
     });
+  }
+}
+
+function applyPoison(
+  state: DefenseState,
+  enemy: EnemyState,
+  stats: { poisonDps: number; poisonDurationMs: number },
+  tower: TowerState,
+) {
+  if (stats.poisonDps <= 0 || enemy.hp <= 0) return;
+  const active = enemy.poisonDps > 0 && state.elapsedMs < enemy.poisonUntilMs;
+  // Like frost slow: only a stronger poison (or an expired one) refreshes;
+  // weaker hits never stack or shorten the current poison.
+  if (active && stats.poisonDps < enemy.poisonDps) return;
+  enemy.poisonDps = stats.poisonDps;
+  enemy.poisonUntilMs = state.elapsedMs + stats.poisonDurationMs;
+  enemy.poisonNextTickMs = state.elapsedMs + POISON_TICK_MS;
+  enemy.poisonTowerId = tower.id;
+}
+
+/**
+ * Settle poison ticks. Runs before movement so an enemy that would reach the
+ * exit this substep can still be finished off by poison (no leak then).
+ */
+function tickPoison(state: DefenseState, events: DefenseEvent[]) {
+  for (const enemy of state.enemies) {
+    if (enemy.hp <= 0 || enemy.poisonDps <= 0) continue;
+    const limit = Math.min(state.elapsedMs, enemy.poisonUntilMs);
+    while (
+      enemy.hp > 0 &&
+      enemy.poisonDps > 0 &&
+      enemy.poisonNextTickMs <= limit + TIME_EPS
+    ) {
+      const sourceTowerId = enemy.poisonTowerId;
+      const tower = state.towers.find((item) => item.id === sourceTowerId) ?? null;
+      const damage = (enemy.poisonDps * POISON_TICK_MS) / 1000;
+      enemy.poisonNextTickMs += POISON_TICK_MS;
+      const expires = enemy.poisonNextTickMs > enemy.poisonUntilMs + TIME_EPS;
+      applyDamage(state, enemy, damage, tower, events, "poison", sourceTowerId);
+      if (enemy.hp <= 0) break;
+      if (expires) {
+        enemy.poisonDps = 0;
+        enemy.poisonUntilMs = 0;
+        enemy.poisonNextTickMs = 0;
+        enemy.poisonTowerId = 0;
+      }
+    }
+    if (
+      enemy.hp > 0 &&
+      enemy.poisonDps > 0 &&
+      state.elapsedMs >= enemy.poisonUntilMs - TIME_EPS
+    ) {
+      enemy.poisonDps = 0;
+      enemy.poisonUntilMs = 0;
+      enemy.poisonNextTickMs = 0;
+      enemy.poisonTowerId = 0;
+    }
   }
 }
 
@@ -405,6 +494,7 @@ function fireTowers(state: DefenseState, subDt: number, events: DefenseEvent[]) 
         });
       }
       applyDamage(state, enemy, stats.damage, tower, events);
+      if (enemy.hp > 0) applyPoison(state, enemy, stats, tower);
     }
   }
 }
@@ -457,6 +547,7 @@ function runSubstep(state: DefenseState, subDt: number, events: DefenseEvent[]) 
     }
   }
 
+  tickPoison(state, events);
   moveEnemies(state, subDt, events);
   fireTowers(state, subDt, events);
   // Cleanup after tower fire.

@@ -72,7 +72,7 @@ const modelURL = GameAssets.url(assetVersionId, "model.glb");
 - 入口：`index.html` 的 `#entry-view` 保留“登录参与 / 游客游玩”两条路径；游戏内容在 `src/main.ts` 中接入 `DefenseGame`。
 - 纯逻辑层：`src/game/defense/`（`config.ts` 塔/敌人/12 波波次表与路径，`engine.ts` 经济、战斗推进与事件，`score.ts` 计分，`icon.ts` 图标解析与矢量降级，`sfx.ts` 程序化 WebAudio 音效）。
 - 渲染与输入：`src/game/scenes/defense/`（`DefenseScene.ts` 绘制 16:9 战场、塔/敌人/特效与建塔/升级/出售面板，`DefenseGame.ts` 为 Phaser 启动封装）。画布始终铺满视口，场景在顶部 HUD 下方自适应居中缩放。
-- 玩法：3 种塔（箭塔/炮塔/冰塔）各 3 级，10 个固定建塔点位，4 种敌人，12 波（第 6、12 波为首领）。金塔与升级花费金币，出售返还总投入的 70%。
+- 玩法：4 种塔（箭塔/炮塔/冰塔/毒素塔）各 3 级，10 个固定建塔点位，4 种敌人，12 波（第 6、12 波为首领）。建塔与升级花费金币，出售返还总投入的 70%。毒素塔命中后施加持续伤害（每 500ms 结算一跳），同级或更强命中刷新持续时间、不叠加，毒杀奖励计入施加毒素的塔。
 - 分数：通关波次分（每波 100）+ 剩余生命分（每点 20）+ 剩余金币分（每金 2）；结算写入 `leaderboard.value`（历史最高分）与 `leaderboard.secondary_value`（对应通关用时，毫秒）；`daily.primary_progress` 记录当日消灭敌人数。
 - 游戏图标：通过 `GameAssets.url("730d405838fae9d5f5e27805e529a5bc")` 加载并显示在加载页、入口页、游戏标题与结算面板；位图不可用时回退为程序内矢量 SVG 图标。
 - 自动化验证钩子：URL 带 `?e2e=1` 时暴露 `window.__defenseTest`（`finish(won)` 与 `geometry()`），仅供 `tests/e2e.mjs` 使用。

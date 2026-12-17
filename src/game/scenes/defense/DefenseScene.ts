@@ -12,6 +12,7 @@ import {
   WAVES,
   pointAtDistance,
   towerStats,
+  type TowerLevelStats,
   type TowerType,
 } from "../../defense/config";
 import {
@@ -85,7 +86,17 @@ interface PanelButton {
 }
 
 interface Effect {
-  kind: "arrow" | "shell" | "frostBeam" | "blast" | "spark" | "puff" | "slowPulse";
+  kind:
+    | "arrow"
+    | "shell"
+    | "frostBeam"
+    | "venom"
+    | "mist"
+    | "bubble"
+    | "blast"
+    | "spark"
+    | "puff"
+    | "slowPulse";
   start: number;
   duration: number;
   x0: number;
@@ -124,6 +135,7 @@ export class DefenseScene extends Phaser.Scene {
   private lastInsetsKey = "";
   private lastLayoutCheck = 0;
   private enemyFlash = new Map<number, number>();
+  private poisonFlash = new Map<number, number>();
   private leakFlashUntil = 0;
 
   constructor(private readonly callbacks: DefenseCallbacks) {
@@ -162,6 +174,7 @@ export class DefenseScene extends Phaser.Scene {
     this.selection = null;
     this.effects = [];
     this.enemyFlash.clear();
+    this.poisonFlash.clear();
     this.panelMessage = "";
     this.panelSignature = "";
     this.leakFlashUntil = 0;
@@ -646,7 +659,7 @@ export class DefenseScene extends Phaser.Scene {
               radius: event.splashRadius,
               color: 0xff9d3c,
             });
-          } else {
+          } else if (event.towerType === "frost") {
             this.effects.push({
               kind: "frostBeam",
               start: now,
@@ -669,6 +682,30 @@ export class DefenseScene extends Phaser.Scene {
               radius: event.splashRadius || 40,
               color: 0x7fd4ff,
             });
+          } else {
+            // Poison tower: lobbed venom glob followed by a corrosive mist puff.
+            this.effects.push({
+              kind: "venom",
+              start: now,
+              duration: 240,
+              x0: event.fromX,
+              y0: event.fromY,
+              x1: event.targetX,
+              y1: event.targetY,
+              radius: 10,
+              color: 0x9be564,
+            });
+            this.effects.push({
+              kind: "mist",
+              start: now + 220,
+              duration: 460,
+              x0: event.targetX,
+              y0: event.targetY,
+              x1: event.targetX,
+              y1: event.targetY,
+              radius: 38,
+              color: 0x9be564,
+            });
           }
           if (event.level >= 3) {
             this.effects.push({
@@ -683,7 +720,15 @@ export class DefenseScene extends Phaser.Scene {
               color: TOWERS[event.towerType].accent,
             });
           }
-          this.callbacks.playSfx(event.towerType === "archer" ? "shoot" : event.towerType === "cannon" ? "boom" : "frost");
+          this.callbacks.playSfx(
+            event.towerType === "archer"
+              ? "shoot"
+              : event.towerType === "cannon"
+                ? "boom"
+                : event.towerType === "frost"
+                  ? "frost"
+                  : "poison",
+          );
           break;
         }
         case "hit":
@@ -713,6 +758,22 @@ export class DefenseScene extends Phaser.Scene {
             radius: event.radius,
             color: 0x8fdcff,
           });
+          break;
+        case "poison":
+          // Periodic DoT tick: bubbling + green flash only (no floating text).
+          this.poisonFlash.set(event.enemyId, now);
+          this.effects.push({
+            kind: "bubble",
+            start: now,
+            duration: 420,
+            x0: event.x,
+            y0: event.y,
+            x1: event.x,
+            y1: event.y,
+            radius: 24,
+            color: 0x9be564,
+          });
+          this.callbacks.playSfx("poisonTick");
           break;
         case "kill": {
           this.effects.push({
@@ -842,7 +903,7 @@ export class DefenseScene extends Phaser.Scene {
     }
 
     // Towers.
-    for (const tower of state.towers) this.drawTower(g, tower);
+    for (const tower of state.towers) this.drawTower(g, tower, now);
 
     // Enemies.
     for (const enemy of state.enemies) this.drawEnemy(g, enemy, now);
@@ -865,7 +926,7 @@ export class DefenseScene extends Phaser.Scene {
     }
   }
 
-  private drawTower(g: Phaser.GameObjects.Graphics, tower: TowerState) {
+  private drawTower(g: Phaser.GameObjects.Graphics, tower: TowerState, now: number) {
     const config = TOWERS[tower.type];
     const stats = towerStats(tower.type, tower.level);
     const r = 30;
@@ -888,7 +949,7 @@ export class DefenseScene extends Phaser.Scene {
       g.fillCircle(tower.x, tower.y + 2, 9);
       g.lineStyle(9, config.accent, 1);
       g.lineBetween(tower.x, tower.y + 2, tower.x + 20, tower.y - 18);
-    } else {
+    } else if (tower.type === "frost") {
       const pts: Phaser.Math.Vector2[] = [];
       for (let i = 0; i < 6; i += 1) {
         const a = (Math.PI / 3) * i - Math.PI / 2;
@@ -907,6 +968,25 @@ export class DefenseScene extends Phaser.Scene {
           tower.y - Math.sin(a) * 12,
         );
       }
+    } else {
+      // Poison tower: venom flask with a cork, liquid bubbles and stray drips.
+      g.fillStyle(0x2f5e1c, 1);
+      g.fillRoundedRect(tower.x - 10, tower.y - 30, 20, 8, 4);
+      g.fillStyle(config.color, 1);
+      g.fillRoundedRect(tower.x - 7, tower.y - 25, 14, 16, 4);
+      g.fillCircle(tower.x, tower.y + 3, 19);
+      g.fillStyle(0x2c6b1d, 0.95);
+      g.fillCircle(tower.x + 3, tower.y + 11, 7);
+      g.fillStyle(config.accent, 0.95);
+      g.fillCircle(tower.x - 7, tower.y - 1, 5.5);
+      g.fillCircle(tower.x + 8, tower.y - 5, 3.5);
+      const rise = (now / 520) % 1;
+      g.fillStyle(config.accent, 0.75 * (1 - rise));
+      g.fillCircle(tower.x - 2, tower.y - 8 - rise * 12, 3.5);
+      // Dripping droplets around the base.
+      g.fillStyle(config.accent, 0.95);
+      g.fillCircle(tower.x - 22, tower.y + 15, 4);
+      g.fillCircle(tower.x + 23, tower.y + 9, 3.5);
     }
     // Level pips.
     for (let i = 0; i < MAX_TOWER_LEVEL; i += 1) {
@@ -919,8 +999,21 @@ export class DefenseScene extends Phaser.Scene {
         g.strokeCircle(px, py, 5);
       }
     }
-    // Damage feedback ring when level 3.
-    if (tower.level >= 3) {
+    // Level-3 feedback ring (poison gets a drifting toxic haze instead).
+    if (tower.level >= 3 && stats.poisonDps > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / 280);
+      g.fillStyle(0x9be564, 0.14 + pulse * 0.06);
+      g.fillCircle(tower.x, tower.y, 38);
+      g.lineStyle(2.5, 0x9be564, 0.7);
+      g.strokeCircle(tower.x, tower.y, 38);
+      g.lineStyle(2, 0xd7ff8a, 0.5);
+      g.strokeCircle(tower.x, tower.y, 45 + pulse * 4);
+      for (let i = 0; i < 5; i += 1) {
+        const a = (now / 900 + (i * Math.PI * 2) / 5) % (Math.PI * 2);
+        g.fillStyle(0xd7ff8a, 0.75);
+        g.fillCircle(tower.x + Math.cos(a) * 42, tower.y + Math.sin(a) * 42, 4);
+      }
+    } else if (tower.level >= 3) {
       g.lineStyle(2, stats.slowFactor > 0 ? 0xaee6ff : 0xffe9a8, 0.5);
       g.strokeCircle(tower.x, tower.y, 38);
     }
@@ -931,7 +1024,10 @@ export class DefenseScene extends Phaser.Scene {
     const pos = pointAtDistance(enemy.dist);
     const r = enemy.radius;
     const flashed = (this.enemyFlash.get(enemy.id) ?? 0) + 110 > now;
+    const poisonFlashed = (this.poisonFlash.get(enemy.id) ?? 0) + 170 > now;
     const slowed = this.state.elapsedMs < enemy.slowUntilMs;
+    const poisoned =
+      enemy.poisonDps > 0 && this.state.elapsedMs < enemy.poisonUntilMs;
 
     // Ground shadow.
     g.fillStyle(0x03100c, 0.45);
@@ -986,14 +1082,36 @@ export class DefenseScene extends Phaser.Scene {
       g.fillCircle(pos.x + r * 0.3, pos.y - r * 0.12, r * 0.17);
     }
 
+    if (poisoned) {
+      // Toxic tint + green bubbles; the ring sits outside the blue slow ring
+      // so both statuses stay readable when they overlap.
+      g.fillStyle(0x7bdc4a, 0.24);
+      g.fillCircle(pos.x, pos.y, r + 2);
+    }
     if (slowed) {
       g.fillStyle(0x86d6ff, 0.32);
       g.fillCircle(pos.x, pos.y, r + 2);
       g.lineStyle(4, 0xbdeaff, 0.95);
       g.strokeCircle(pos.x, pos.y, r + 5);
     }
+    if (poisoned) {
+      const ringR = r + (slowed ? 11 : 6);
+      g.lineStyle(4, 0x9be564, 0.92);
+      g.strokeCircle(pos.x, pos.y, ringR);
+      for (let i = 0; i < 4; i += 1) {
+        const phase = ((now / 460 + i / 4) % 1 + 1) % 1;
+        const bx = pos.x + Math.sin(i * 2.3 + 0.7) * r * 0.8;
+        const by = pos.y + r * 0.35 - phase * (r * 1.5 + 12);
+        g.fillStyle(0xc8ff8a, (1 - phase) * 0.85);
+        g.fillCircle(bx, by, 3 + (i % 2));
+      }
+    }
     if (flashed) {
       g.fillStyle(0xffffff, 0.45);
+      g.fillCircle(pos.x, pos.y, r + 1);
+    }
+    if (poisonFlashed) {
+      g.fillStyle(0x8dff5a, 0.38);
       g.fillCircle(pos.x, pos.y, r + 1);
     }
 
@@ -1040,6 +1158,43 @@ export class DefenseScene extends Phaser.Scene {
       case "frostBeam": {
         g.lineStyle(7 * (1 - t) + 2, effect.color, (1 - t) * 0.9);
         g.lineBetween(effect.x0, effect.y0, effect.x1, effect.y1);
+        break;
+      }
+      case "venom": {
+        const x = effect.x0 + (effect.x1 - effect.x0) * t;
+        const y = effect.y0 + (effect.y1 - effect.y0) * t - Math.sin(t * Math.PI) * 46;
+        g.fillStyle(0x2c6b1d, 0.5);
+        g.fillCircle(x - 4, y + 3, 10);
+        g.fillStyle(effect.color, 1);
+        g.fillCircle(x, y, 10);
+        g.fillStyle(0xd7ff8a, 0.9);
+        g.fillCircle(x - 3, y - 3, 3.5);
+        break;
+      }
+      case "mist": {
+        const radius = effect.radius * (0.45 + 0.65 * t);
+        const alpha = (1 - t) * 0.42;
+        g.fillStyle(effect.color, alpha);
+        g.fillCircle(effect.x0 - radius * 0.35, effect.y0 + radius * 0.1, radius * 0.62);
+        g.fillCircle(effect.x0 + radius * 0.35, effect.y0 + radius * 0.05, radius * 0.58);
+        g.fillCircle(effect.x0, effect.y0 - radius * 0.28, radius * 0.6);
+        g.lineStyle(3, 0xd7ff8a, (1 - t) * 0.7);
+        g.strokeCircle(effect.x0, effect.y0, radius * 0.9);
+        break;
+      }
+      case "bubble": {
+        const alpha = 1 - t;
+        g.lineStyle(3, effect.color, alpha * 0.7);
+        g.strokeCircle(effect.x0, effect.y0, effect.radius * (0.5 + 0.5 * t));
+        for (let i = 0; i < 3; i += 1) {
+          const rise = Math.min(1, t * 1.15 + i * 0.08);
+          const bx = effect.x0 + Math.sin(i * 2.1 + t * 5) * effect.radius * 0.7;
+          const by = effect.y0 - rise * effect.radius * 1.9;
+          g.fillStyle(0xc8ff8a, alpha * (0.85 - i * 0.15));
+          g.fillCircle(bx, by, 5 - i);
+          g.fillStyle(0x2c6b1d, alpha * 0.5);
+          g.fillCircle(bx + 1, by + 1, 1.8);
+        }
         break;
       }
       case "spark": {
@@ -1216,6 +1371,62 @@ export class DefenseScene extends Phaser.Scene {
     this.panelButtons.push({ ...rect, action, disabled });
   }
 
+  /** Small vector glyph shared by the build cards and side-docked rows. */
+  private drawTowerGlyph(
+    g: Phaser.GameObjects.Graphics,
+    type: TowerType,
+    cx: number,
+    cy: number,
+    r: number,
+    color: number,
+    accent: number,
+    alpha = 1,
+  ) {
+    g.fillStyle(color, alpha);
+    if (type === "archer") {
+      g.fillTriangle(cx, cy - r * 1.15, cx - r, cy + r * 0.85, cx + r, cy + r * 0.85);
+    } else if (type === "cannon") {
+      g.fillCircle(cx, cy, r);
+      g.fillStyle(0x1d130a, alpha);
+      g.fillCircle(cx + r * 0.15, cy - r * 0.15, r * 0.38);
+      g.lineStyle(Math.max(2, r * 0.38), accent, alpha);
+      g.lineBetween(cx, cy, cx + r * 0.85, cy - r * 0.85);
+    } else if (type === "frost") {
+      g.fillCircle(cx, cy, r);
+      g.lineStyle(Math.max(2, r * 0.18), accent, alpha);
+      g.strokeCircle(cx, cy, r);
+      g.lineStyle(Math.max(1.5, r * 0.16), 0xffffff, alpha * 0.85);
+      g.lineBetween(cx - r * 0.6, cy, cx + r * 0.6, cy);
+      g.lineBetween(cx, cy - r * 0.6, cx, cy + r * 0.6);
+    } else {
+      // Poison flask glyph.
+      g.fillRoundedRect(cx - r * 0.3, cy - r * 1.25, r * 0.6, r * 0.9, r * 0.2);
+      g.fillCircle(cx, cy + r * 0.3, r * 0.95);
+      g.fillStyle(accent, alpha * 0.9);
+      g.fillCircle(cx - r * 0.3, cy + r * 0.1, r * 0.27);
+      g.fillCircle(cx + r * 0.32, cy + r * 0.5, r * 0.18);
+    }
+  }
+
+  private towerExtraLine(type: TowerType, stats: TowerLevelStats): string {
+    if (type === "archer") return `攻速 ${(1000 / stats.intervalMs).toFixed(1)}/秒`;
+    if (type === "cannon") {
+      return `溅射 ${stats.splashRadius} · 间隔 ${(stats.intervalMs / 1000).toFixed(1)}秒`;
+    }
+    if (type === "frost") {
+      return `减速 ${Math.round(stats.slowFactor * 100)}% · ${(stats.slowDurationMs / 1000).toFixed(1)}秒`;
+    }
+    return `毒伤 ${stats.poisonDps}/秒 · 持续 ${(stats.poisonDurationMs / 1000).toFixed(1)}秒`;
+  }
+
+  private towerSideExtra(type: TowerType, stats: TowerLevelStats): string {
+    const config = TOWERS[type];
+    if (type === "archer") return `${config.tagline} · ${(1000 / stats.intervalMs).toFixed(1)} 次/秒`;
+    if (type === "cannon") return `${config.tagline} · 溅射 ${stats.splashRadius}`;
+    if (type === "frost") return `${config.tagline} · 减速 ${Math.round(stats.slowFactor * 100)}%`;
+    return `${config.tagline} · 毒伤 ${stats.poisonDps}/秒×${(stats.poisonDurationMs / 1000).toFixed(1)}秒`;
+  }
+
   private buildSpotPanel(spotIndex: number, previewType: TowerType) {
     const rect = this.panelFrame();
     this.panelRect = rect;
@@ -1235,6 +1446,7 @@ export class DefenseScene extends Phaser.Scene {
       15,
       "#ffe9a8",
     );
+    const towerCount = TOWER_TYPES.length;
     if (this.isSidePanel()) {
       this.addPanelText(
         rect.x + 14,
@@ -1246,9 +1458,11 @@ export class DefenseScene extends Phaser.Scene {
         0,
         "normal",
       );
-      const rowGap = 8;
+      const rowGap = 6;
       const topPad = 52;
-      const rowH = (rect.h - topPad - 10 - rowGap * 2) / 3;
+      // Rows split the available height evenly for any number of tower types.
+      const rowH = (rect.h - topPad - 8 - rowGap * (towerCount - 1)) / towerCount;
+      const showExtra = rowH >= 66;
       TOWER_TYPES.forEach((type, index) => {
         const config = TOWERS[type];
         const stats = config.levels[0];
@@ -1261,21 +1475,22 @@ export class DefenseScene extends Phaser.Scene {
         g.fillRoundedRect(x, y, w, rowH, 12);
         g.lineStyle(active ? 3 : 2, active ? 0xffd66b : affordable ? config.accent : 0x44564f, affordable ? 0.95 : 0.5);
         g.strokeRoundedRect(x, y, w, rowH, 12);
-        g.fillStyle(config.color, affordable ? 1 : 0.5);
-        if (type === "archer") {
-          g.fillTriangle(x + 26, y + rowH / 2 - 14, x + 13, y + rowH / 2 + 12, x + 39, y + rowH / 2 + 12);
-        } else {
-          g.fillCircle(x + 26, y + rowH / 2, 14);
-          if (type === "frost") {
-            g.lineStyle(3, config.accent, 0.9);
-            g.strokeCircle(x + 26, y + rowH / 2, 14);
-          }
-        }
-        this.addPanelText(x + 50, y + 7, config.name, 15, affordable ? "#fff6dd" : "#90a199");
-        this.addPanelText(x + w - 10, y + 8, `${stats.cost} 金`, 13, affordable ? "#ffd66b" : "#d98880", 1, 0);
+        const glyphR = Math.min(14, Math.max(9, rowH * 0.22));
+        this.drawTowerGlyph(
+          g,
+          type,
+          x + 26,
+          y + rowH / 2,
+          glyphR,
+          config.color,
+          config.accent,
+          affordable ? 1 : 0.5,
+        );
+        this.addPanelText(x + 50, y + (showExtra ? 7 : 6), config.name, 15, affordable ? "#fff6dd" : "#90a199");
+        this.addPanelText(x + w - 10, y + (showExtra ? 8 : 7), `${stats.cost} 金`, 13, affordable ? "#ffd66b" : "#d98880", 1, 0);
         this.addPanelText(
           x + 50,
-          y + 28,
+          y + (showExtra ? 28 : 29),
           `伤害 ${stats.damage} · 射程 ${stats.range} · 间隔 ${(stats.intervalMs / 1000).toFixed(1)}秒`,
           11,
           "#d9e8e0",
@@ -1283,13 +1498,18 @@ export class DefenseScene extends Phaser.Scene {
           0,
           "normal",
         );
-        const extra =
-          type === "archer"
-            ? `${config.tagline} · ${(1000 / stats.intervalMs).toFixed(1)} 次/秒`
-            : type === "cannon"
-              ? `${config.tagline} · 溅射 ${stats.splashRadius}`
-              : `${config.tagline} · 减速 ${Math.round(stats.slowFactor * 100)}%`;
-        this.addPanelText(x + 50, y + 46, extra, 11, "#a9c4b6", 0, 0, "normal");
+        if (showExtra) {
+          this.addPanelText(
+            x + 50,
+            y + 46,
+            this.towerSideExtra(type, stats),
+            11,
+            type === "poison" ? "#bdf08f" : "#a9c4b6",
+            0,
+            0,
+            "normal",
+          );
+        }
         this.panelButtons.push({
           x,
           y,
@@ -1314,71 +1534,76 @@ export class DefenseScene extends Phaser.Scene {
 
     const gap = 8;
     const padding = 10;
-    const cardW = (rect.w - padding * 2 - gap * 2) / 3;
+    const availW = rect.w - padding * 2;
+    // Four cards side by side need >= 128px each; on narrow screens fall back
+    // to a 2x2 grid so every card stays legible and tappable.
+    let cols = towerCount;
+    if ((availW - gap * (cols - 1)) / cols < 128) cols = Math.min(towerCount, 2);
+    const rows = Math.ceil(towerCount / cols);
+    const cardW = (availW - gap * (cols - 1)) / cols;
+    const rowGap = 6;
     const cardY = rect.y + 38;
-    const cardH = rect.h - 48;
+    const cardH = (rect.h - 48 - rowGap * (rows - 1)) / rows;
+    const shortCard = cardH < 100;
     TOWER_TYPES.forEach((type, index) => {
       const config = TOWERS[type];
       const stats = config.levels[0];
       const affordable = this.state.gold >= stats.cost;
       const active = previewType === type;
-      const x = rect.x + padding + index * (cardW + gap);
+      const x = rect.x + padding + (index % cols) * (cardW + gap);
+      const y = cardY + Math.floor(index / cols) * (cardH + rowGap);
       g.fillStyle(active ? 0x1b4a3b : 0x123329, affordable ? 1 : 0.55);
-      g.fillRoundedRect(x, cardY, cardW, cardH, 12);
+      g.fillRoundedRect(x, y, cardW, cardH, 12);
       g.lineStyle(active ? 3 : 2, active ? 0xffd66b : affordable ? config.accent : 0x44564f, affordable ? 0.95 : 0.5);
-      g.strokeRoundedRect(x, cardY, cardW, cardH, 12);
-      // Tower glyph.
-      g.fillStyle(config.color, affordable ? 1 : 0.5);
-      if (type === "archer") {
-        g.fillTriangle(x + 22, cardY + 10, x + 10, cardY + 34, x + 34, cardY + 34);
-      } else if (type === "cannon") {
-        g.fillCircle(x + 22, cardY + 24, 13);
+      g.strokeRoundedRect(x, y, cardW, cardH, 12);
+      const extraColor = type === "poison" ? "#bdf08f" : "#a9c4b6";
+      if (shortCard) {
+        // 2x2 compact card: glyph left, three text rows right.
+        this.drawTowerGlyph(g, type, x + 24, y + cardH / 2, 11, config.color, config.accent, affordable ? 1 : 0.5);
+        this.addPanelText(x + 44, y + 6, config.name, 13, affordable ? "#fff6dd" : "#90a199");
+        this.addPanelText(x + cardW - 8, y + 7, `${stats.cost} 金`, 12, affordable ? "#ffd66b" : "#d98880", 1, 0);
+        this.addPanelText(
+          x + 44,
+          y + 25,
+          `伤害 ${stats.damage} · 射程 ${stats.range}`,
+          10,
+          "#d9e8e0",
+          0,
+          0,
+          "normal",
+        );
+        this.addPanelText(
+          x + 44,
+          y + 40,
+          this.towerSideExtra(type, stats),
+          10,
+          extraColor,
+          0,
+          0,
+          "normal",
+        );
       } else {
-        g.fillCircle(x + 22, cardY + 24, 13);
-        g.lineStyle(3, config.accent, 0.9);
-        g.strokeCircle(x + 22, cardY + 24, 13);
+        const compact = cardW < 125;
+        this.drawTowerGlyph(g, type, x + 22, y + 24, 13, config.color, config.accent, affordable ? 1 : 0.5);
+        this.addPanelText(x + 42, y + 9, config.name, compact ? 14 : 16, affordable ? "#fff6dd" : "#90a199");
+        this.addPanelText(x + 42, y + 28, `${stats.cost} 金`, 13, affordable ? "#ffd66b" : "#d98880");
+        this.addPanelText(x + 10, y + 46, config.tagline, compact ? 10 : 11, "#b8cfc3", 0, 0, "normal");
+        this.addPanelText(
+          x + 10,
+          y + 64,
+          `伤害 ${stats.damage} · 射程 ${stats.range}`,
+          compact ? 10 : 11,
+          "#d9e8e0",
+          0,
+          0,
+          "normal",
+        );
+        this.addPanelText(x + 10, y + 82, this.towerExtraLine(type, stats), compact ? 10 : 11, extraColor, 0, 0, "normal");
       }
-      const compact = cardW < 125;
-      const nameSize = compact ? 14 : 16;
-      this.addPanelText(x + 42, cardY + 9, config.name, nameSize, affordable ? "#fff6dd" : "#90a199");
-      this.addPanelText(
-        x + 42,
-        cardY + 28,
-        `${stats.cost} 金`,
-        13,
-        affordable ? "#ffd66b" : "#d98880",
-      );
-      this.addPanelText(
-        x + 10,
-        cardY + 46,
-        `${config.tagline}`,
-        compact ? 10 : 11,
-        "#b8cfc3",
-        0,
-        0,
-        "normal",
-      );
-      this.addPanelText(
-        x + 10,
-        cardY + 64,
-        `伤害 ${stats.damage} · 射程 ${stats.range}`,
-        compact ? 10 : 11,
-        "#d9e8e0",
-        0,
-        0,
-        "normal",
-      );
-      const extra =
-        type === "archer"
-          ? `攻速 ${(1000 / stats.intervalMs).toFixed(1)}/秒`
-          : type === "cannon"
-            ? `溅射 ${stats.splashRadius} · 间隔 ${(stats.intervalMs / 1000).toFixed(1)}秒`
-            : `减速 ${Math.round(stats.slowFactor * 100)}% · ${(stats.slowDurationMs / 1000).toFixed(1)}秒`;
-      this.addPanelText(x + 10, cardY + 82, extra, compact ? 10 : 11, "#a9c4b6", 0, 0, "normal");
       // Hidden hit area for this card (whole card is a button).
       this.panelButtons.push({
         x,
-        y: cardY,
+        y,
         w: cardW,
         h: cardH,
         action: { kind: "build", type },
@@ -1424,7 +1649,8 @@ export class DefenseScene extends Phaser.Scene {
     const statLine = (s: typeof stats) =>
       `伤害 ${s.damage} · 射程 ${s.range} · 间隔 ${(s.intervalMs / 1000).toFixed(2)}秒` +
       (s.splashRadius > 0 ? ` · 范围 ${s.splashRadius}` : "") +
-      (s.slowFactor > 0 ? ` · 减速 ${Math.round(s.slowFactor * 100)}%/${(s.slowDurationMs / 1000).toFixed(1)}秒` : "");
+      (s.slowFactor > 0 ? ` · 减速 ${Math.round(s.slowFactor * 100)}%/${(s.slowDurationMs / 1000).toFixed(1)}秒` : "") +
+      (s.poisonDps > 0 ? ` · 毒伤 ${s.poisonDps}/秒×${(s.poisonDurationMs / 1000).toFixed(1)}秒` : "");
     const narrow = rect.w < 540;
     const message = this.panelMessage && this.time.now <= this.panelMessageUntil ? this.panelMessage : "";
     const infoSize = narrow ? 11 : 13;
@@ -1490,7 +1716,11 @@ export class DefenseScene extends Phaser.Scene {
       this.addPanelText(
         rect.x + 14,
         rect.y + 108,
-        next ? "升级会提升伤害、射程与攻速。" : "满级塔出售按总投入的 70% 返还。",
+        next
+          ? tower.type === "poison"
+            ? "升级会提升伤害、射程与持续毒伤。"
+            : "升级会提升伤害、射程与攻速。"
+          : "满级塔出售按总投入的 70% 返还。",
         12,
         "#7f9a8d",
         0,
