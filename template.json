@@ -1,0 +1,8 @@
+{
+  "schema_version": 3,
+  "template_version": "phaser-v3",
+  "entry": "index.html",
+  "build_command": "npm run build",
+  "output_dir": "dist",
+  "description": "Versioned Phaser game template with guest/login entry, platform session, standard ranking and daily reward signals, JSON save adapter and deterministic validation game"
+}

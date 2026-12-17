@@ -1,0 +1,28 @@
+{
+  "leaderboard": {
+    "enabled": true,
+    "save_slot": "default",
+    "eligibility": {
+      "path": "leaderboard.eligible",
+      "equals": true
+    },
+    "sort": [
+      {
+        "path": "leaderboard.value",
+        "type": "integer",
+        "order": "desc"
+      },
+      {
+        "path": "leaderboard.secondary_value",
+        "type": "integer",
+        "order": "asc"
+      }
+    ],
+    "ties": "shared_rank",
+    "rank_style": "competition",
+    "summary": {
+      "label": "最高分",
+      "description": "按单局最高分从高到低排名，未完成游戏的对局不参与。"
+    }
+  }
+}

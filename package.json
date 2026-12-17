@@ -1,0 +1,25 @@
+{
+  "name": "game-agent-phaser-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "npm run contract:check && tsc --noEmit && vite build --base=./",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:rewards": "node tests/rewards.e2e.mjs",
+    "contract:build": "node scripts/contract.mjs --write",
+    "contract:check": "node scripts/contract.mjs"
+  },
+  "dependencies": {
+    "phaser": "4.2.1"
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

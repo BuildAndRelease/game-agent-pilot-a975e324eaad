@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+production/
+test-results/
+.DS_Store
+public/assets/imported/
+public/assets/generated/
+public/assets/game-assets.json

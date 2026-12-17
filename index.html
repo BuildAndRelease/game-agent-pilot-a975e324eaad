@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#ecf0e7" />
+    <title>星光收集 · 活动游戏</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand" aria-label="星光收集">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>星光收集</span>
+        </div>
+        <span id="environment-badge" class="environment-badge" hidden></span>
+      </header>
+
+      <section id="boot-view" class="panel boot-panel" aria-live="polite">
+        <span class="eyebrow">ACTIVITY GAME</span>
+        <h1>正在进入活动…</h1>
+        <p>读取活动规则和安全配置。</p>
+      </section>
+
+      <section id="entry-view" class="panel" hidden>
+        <span class="eyebrow">活动小游戏</span>
+        <h1 id="activity-title">星光收集</h1>
+        <p id="activity-meta" class="lede"></p>
+        <div class="entry-choices">
+          <button id="guest-button" class="choice-button" type="button">
+            <strong>游客游玩</strong>
+            <span>本次进度不保存，不参与排行榜</span>
+          </button>
+          <button
+            id="login-button"
+            class="choice-button choice-primary"
+            type="button"
+          >
+            <strong>登录参与</strong>
+            <span>手机验证码登录，保存进度并参与活动</span>
+          </button>
+        </div>
+        <p class="entry-note">
+          登录即参与当前活动，无需报名。游客成绩不会被转入登录账号。
+        </p>
+      </section>
+
+      <section id="login-view" class="panel" hidden>
+        <button id="login-back" class="text-button" type="button">
+          ← 返回选择
+        </button>
+        <span class="eyebrow">手机验证码登录</span>
+        <h1>登录参与活动</h1>
+        <p class="lede">验证成功后将恢复本活动存档，并进入游戏。</p>
+        <form id="login-form" class="login-form">
+          <div class="field">
+            <label for="phone">手机号</label>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              inputmode="numeric"
+              autocomplete="tel"
+              maxlength="11"
+              placeholder="请输入 11 位手机号"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="verify-code">短信验证码</label>
+            <div class="code-row">
+              <input
+                id="verify-code"
+                name="verify_code"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="8"
+                placeholder="请输入验证码"
+                required
+              />
+              <button id="send-code" type="button">获取验证码</button>
+            </div>
+          </div>
+          <p id="login-message" class="status-message" role="status"></p>
+          <button id="login-submit" class="primary full" type="submit">
+            登录并进入游戏
+          </button>
+        </form>
+      </section>
+
+      <section id="game-view" class="panel game-panel" hidden>
+        <div class="game-heading">
+          <div>
+            <span id="identity-badge" class="eyebrow">游客</span>
+            <h1>星光收集</h1>
+          </div>
+          <div class="heading-actions">
+            <button id="open-rewards" class="text-button" type="button" hidden>
+              活动中心
+            </button>
+            <button id="leave-game" class="text-button" type="button">
+              返回选择
+            </button>
+          </div>
+        </div>
+        <div class="progress" aria-label="游戏进度">
+          <span>本轮收集 <output id="round-score">0 / 6</output></span>
+          <span>剩余 <output id="round-time">30 秒</output></span>
+          <span>最高分 <output id="best-score">0</output></span>
+          <span>已完成 <output id="completed-runs">0 局</output></span>
+        </div>
+        <div
+          id="game"
+          class="game-canvas"
+          aria-label="点击画面中亮起的星星"
+        ></div>
+        <div class="game-footer">
+          <div>
+            <p id="game-status" class="game-status" role="status">
+              点击开始收集。
+            </p>
+            <p id="save-status" class="save-status" role="status"></p>
+          </div>
+          <div class="game-actions">
+            <button id="retry-save" class="secondary" type="button" hidden>
+              重试保存
+            </button>
+            <button id="start-game" class="primary" type="button">
+              开始收集
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="reward-view" class="panel reward-center" hidden>
+        <div class="game-heading activity-center-heading">
+          <div>
+            <span class="eyebrow">ACTIVITY CENTER</span>
+            <h1>活动中心</h1>
+          </div>
+          <div class="heading-actions">
+            <label class="activity-selector-label" for="activity-selector">
+              当前活动
+              <select id="activity-selector"></select>
+            </label>
+            <button id="reward-back" class="text-button" type="button">
+              返回游戏
+            </button>
+          </div>
+        </div>
+        <nav class="activity-tabs" aria-label="活动中心栏目">
+          <button type="button" data-activity-tab="ranking" aria-selected="true">
+            总排行榜
+          </button>
+          <button type="button" data-activity-tab="me" aria-selected="false">
+            我的成绩
+          </button>
+          <button type="button" data-activity-tab="awards" aria-selected="false">
+            我的奖励
+          </button>
+          <button type="button" data-activity-tab="address" aria-selected="false">
+            收货地址
+          </button>
+        </nav>
+        <p id="reward-message" class="status-message" role="status"></p>
+        <div class="reward-center-grid">
+          <section
+            class="reward-center-section activity-tab-panel"
+            data-activity-panel="ranking"
+          >
+            <h2>总排行榜</h2>
+            <p class="muted">展示当前活动成绩前 100 名，并高亮你的排名。</p>
+            <div id="reward-ranking" class="reward-center-list"></div>
+          </section>
+          <section
+            class="reward-center-section activity-tab-panel"
+            data-activity-panel="me"
+            hidden
+          >
+            <h2>我的成绩</h2>
+            <div id="reward-me" class="reward-center-list"></div>
+          </section>
+          <section
+            class="reward-center-section reward-awards-section activity-tab-panel"
+            data-activity-panel="awards"
+            hidden
+          >
+            <h2>活动奖励</h2>
+            <div id="reward-rules" class="reward-center-list"></div>
+            <h2>我的奖励</h2>
+            <div id="reward-points" class="reward-points"></div>
+            <div id="reward-awards" class="reward-center-list"></div>
+          </section>
+          <section
+            id="reward-address-panel"
+            class="reward-center-section activity-tab-panel"
+            data-activity-panel="address"
+            hidden
+          >
+            <h2>收货地址</h2>
+            <p class="muted">
+              获得实物奖励后可填写或修改收货地址；每次授奖都会保留独立地址快照。
+            </p>
+            <div id="reward-address-list" class="reward-center-list"></div>
+            <form id="reward-address-form" class="reward-address-form">
+              <input type="hidden" id="reward-award-id" />
+              <div class="field">
+                <label for="recipient-name">收件人</label>
+                <input
+                  id="recipient-name"
+                  name="recipient_name"
+                  required
+                  maxlength="80"
+                />
+              </div>
+              <div class="field">
+                <label for="recipient-phone">联系电话</label>
+                <input
+                  id="recipient-phone"
+                  name="phone"
+                  type="tel"
+                  required
+                  maxlength="11"
+                />
+              </div>
+              <div class="field">
+                <label for="recipient-province">省</label>
+                <input
+                  id="recipient-province"
+                  name="province"
+                  required
+                  maxlength="40"
+                />
+              </div>
+              <div class="field">
+                <label for="recipient-city">市</label>
+                <input
+                  id="recipient-city"
+                  name="city"
+                  required
+                  maxlength="40"
+                />
+              </div>
+              <div class="field">
+                <label for="recipient-district">区</label>
+                <input
+                  id="recipient-district"
+                  name="district"
+                  required
+                  maxlength="40"
+                />
+              </div>
+              <div class="field">
+                <label for="recipient-address">详细地址</label>
+                <textarea
+                  id="recipient-address"
+                  name="address_detail"
+                  required
+                  maxlength="300"
+                  rows="3"
+                ></textarea>
+              </div>
+              <button class="primary full" type="submit">提交地址</button>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section id="error-view" class="panel error-panel" hidden>
+        <span class="eyebrow">无法进入活动</span>
+        <h1 id="error-title">活动信息不可用</h1>
+        <p id="error-message"></p>
+        <button id="retry-context" class="primary" type="button">
+          重新加载
+        </button>
+      </section>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

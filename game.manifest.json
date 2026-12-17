@@ -1,0 +1,79 @@
+{
+  "schema_version": 3,
+  "template_version": "phaser-v3",
+  "sdk_version": "platform-game-sdk-1",
+  "contract_version": "platform-game-api-0.4.0",
+  "save_schema": "schema/save.schema.json",
+  "ruleset": "rules/ruleset.json",
+  "ranking_fixture": "contract/ranking-cases.json",
+  "capabilities": [
+    "guest",
+    "ms-web-sdk",
+    "save",
+    "leaderboard"
+  ],
+  "ranking": {
+    "enabled": true,
+    "label": "最高分",
+    "description": "按单局最高分从高到低排名，未完成游戏的对局不参与。",
+    "value_path": "leaderboard.value",
+    "value_type": "integer",
+    "order": "desc",
+    "eligibility_path": "leaderboard.eligible",
+    "eligibility_equals": true,
+    "ties": "shared_rank",
+    "secondary_path": "leaderboard.secondary_value",
+    "secondary_order": "asc",
+    "secondary_label": "完成用时"
+  },
+  "entry_contract": {
+    "locator_fields": [
+      "game_id"
+    ],
+    "optional_locator_fields": [
+      "release_id"
+    ],
+    "query_or_path_supported": true,
+    "first_business_screen": "guest-or-login",
+    "direct_play_supported": true
+  },
+  "reward_targets": {
+    "ranking": {
+      "period_type": "final",
+      "label": "活动最终最高分"
+    },
+    "daily_task_fixture": "contract/daily-task-cases.json",
+    "daily_progress_label": "每日收集星星",
+    "daily_progress_unit": "颗",
+    "daily_tasks": [
+      {
+        "id": "daily-participate",
+        "label": "每日参与游戏",
+        "field": "daily.participated",
+        "operator": "eq",
+        "value": true
+      },
+      {
+        "id": "daily-complete-1",
+        "label": "每日完成 1 局",
+        "field": "daily.completed_runs",
+        "operator": "gte",
+        "value": 1
+      },
+      {
+        "id": "daily-stars-10",
+        "label": "每日收集 10 颗星",
+        "field": "daily.primary_progress",
+        "operator": "gte",
+        "value": 10
+      },
+      {
+        "id": "daily-play-300",
+        "label": "每日游玩 5 分钟",
+        "field": "daily.play_seconds",
+        "operator": "gte",
+        "value": 300
+      }
+    ]
+  }
+}
