@@ -1,0 +1,58 @@
+{
+  "manifest_version": 1,
+  "game_id": "a975e324eaad195f6e5d81fff35b1435",
+  "release_id": "010af0f05aff99bbdf8a7e7bb032d446",
+  "source_commit": "75e61f724d8e330fdb1b8255abf1ea36831ebbb3",
+  "build_id": "5a1943b7cb62c357655a1f9c3f38f334",
+  "input_manifest_sha256": "08d358f0e688d1689301a652da8daf9240a0a3f0639eb1ce36987feb3f7124af",
+  "created_at": "2026-12-17T09:32:38.410945Z",
+  "bundle": {
+    "path": "bundle.zip",
+    "sha256": "74efc90f1290958f4287087bf5707b956fdfe57cd98794c2c07cfebd44a7ae30",
+    "bytes": 386070,
+    "entrypoint": "index.html"
+  },
+  "compatibility": [
+    {
+      "ruleset_version": "rules-41e92639162f",
+      "ruleset_sha256": "41e92639162f2fa1ab24105f1ba3848f92d1fc7011ae33be2273cf281cc8e3d1",
+      "schema_version": 3,
+      "schema_sha256": "04e7c5b614efb92497e537ad3c54a14cd6571cd2023076219717ec3fb29fa6e8"
+    }
+  ],
+  "assets": [
+    {
+      "library_asset_id": "378353cea2a59778256232a0488e6798",
+      "asset_version_id": "730d405838fae9d5f5e27805e529a5bc",
+      "asset_uri": "asset://game/378353cea2a59778256232a0488e6798",
+      "filename": "homeIconD.png",
+      "media_type": "image/png",
+      "sha256": "7c1d55672848a94f538da5d9cb509982e34028f7a0b9bcd6b750e7db687c4af8",
+      "bytes": 103560,
+      "path": "homeIconD.png",
+      "primary_path": "homeIconD.png",
+      "files": [
+        {
+          "path": "homeIconD.png",
+          "sha256": "7c1d55672848a94f538da5d9cb509982e34028f7a0b9bcd6b750e7db687c4af8",
+          "bytes": 103560,
+          "media_type": "image/png",
+          "url": "https://kung-fu-boy-cdn.gxpan.cn/game-agent/projects/55ec2fc5cd4f68f8e13fa8d8f0839dcc/image/7c1d55672848/v1/files/homeIconD.png"
+        }
+      ]
+    }
+  ],
+  "toolchain": {
+    "template_version": "phaser-v3",
+    "sdk_version": "platform-game-sdk-1",
+    "runner_image": "sandbox-template:4ac20f33-ece5-404f-8d0f-1ecfbecda148",
+    "toolchain_lock_sha256": "08d358f0e688d1689301a652da8daf9240a0a3f0639eb1ce36987feb3f7124af"
+  },
+  "verification": {
+    "gate_policy_version": "universal-gate-v1",
+    "report_ids": [
+      "f8bb1f6fb516ffbd9fe3a98d33f559cf"
+    ],
+    "status": "passed"
+  }
+}
